@@ -19,14 +19,14 @@ import cn.ypbin.starter.tenant.core.TenantContext;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.time.Duration;
-import java.util.concurrent.TimeoutException;
 import java.util.UUID;
+import java.util.concurrent.TimeoutException;
 
 import reactor.core.publisher.Mono;
 import lombok.RequiredArgsConstructor;
@@ -146,6 +146,7 @@ public class AiWidgetServiceImpl implements AiWidgetService {
         new SecureRandom().nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);
     }
+
     /** 按 {@code ypbin.admin.ai.stream.anon-block-timeout-ms} 等待模型输出（<=0 表示不限）。 */
     private List<String> blockWithTimeout(Mono<List<String>> mono) {
         long timeoutMs = aiStreamProperties.getAnonBlockTimeoutMs();
@@ -163,5 +164,4 @@ public class AiWidgetServiceImpl implements AiWidgetService {
         String message = e.getMessage();
         return message != null && message.startsWith("Timeout on blocking read");
     }
-
 }
