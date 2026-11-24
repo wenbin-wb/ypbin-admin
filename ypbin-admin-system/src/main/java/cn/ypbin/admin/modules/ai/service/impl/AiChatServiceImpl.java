@@ -10,6 +10,7 @@
 package cn.ypbin.admin.modules.ai.service.impl;
 
 import cn.ypbin.starter.data.core.EntityStatus;
+import cn.ypbin.admin.modules.ai.config.AiStreamProperties;
 import cn.ypbin.admin.modules.ai.core.AiChatUserContext;
 import cn.ypbin.admin.modules.ai.core.AiChatUserThreadLocalAccessor;
 import cn.ypbin.admin.modules.ai.entity.AiChatMessage;
@@ -98,12 +99,16 @@ public class AiChatServiceImpl implements AiChatSessionService {
     /** 短事务模板：把远程模型调用隔在事务外，避免长时间占用数据库连接 */
     private final TransactionTemplate transactionTemplate;
 
+    /** SSE/匿名问答超时配置 */
+    private final AiStreamProperties aiStreamProperties;
+
     public AiChatServiceImpl(AiChatSessionMapper sessionMapper,
                              AiChatMessageMapper messageMapper,
                              AiChatRoleMapper roleMapper,
                              AiModelConfigService modelConfigService,
                              ObjectProvider<AiChatService> aiChatServiceProvider,
-                             PlatformTransactionManager transactionManager) {
+                             PlatformTransactionManager transactionManager,
+                             AiStreamProperties aiStreamProperties) {
         this.sessionMapper = sessionMapper;
         this.messageMapper = messageMapper;
         this.roleMapper = roleMapper;
@@ -111,6 +116,7 @@ public class AiChatServiceImpl implements AiChatSessionService {
         this.aiChatServiceProvider = aiChatServiceProvider;
         // Spring Boot 只自动装配 PlatformTransactionManager，不提供 TransactionTemplate Bean
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.aiStreamProperties = aiStreamProperties;
     }
 
     @Override
@@ -271,7 +277,7 @@ public class AiChatServiceImpl implements AiChatSessionService {
             stream = aiSvc.chatStream(convId, req.getContent());
         }
 
-        SseEmitter emitter = new SseEmitter(0L);
+        SseEmitter emitter = new SseEmitter(aiStreamProperties.getSseTimeoutMs());
         AtomicReference<StringBuilder> contentBuffer = new AtomicReference<>(new StringBuilder());
         AtomicInteger tokenCount = new AtomicInteger(0);
         AtomicInteger messageCount = new AtomicInteger(0);
@@ -558,8 +564,8 @@ public class AiChatServiceImpl implements AiChatSessionService {
         return resp;
     }
 
-    private static SseEmitter errorEmitter(String message) {
-        return AiChatSseSupport.errorEmitter(message);
+    private SseEmitter errorEmitter(String message) {
+        return AiChatSseSupport.errorEmitter(message, aiStreamProperties.getSseTimeoutMs());
     }
 
     private static void disposeQuietly(AtomicReference<Disposable> ref) {

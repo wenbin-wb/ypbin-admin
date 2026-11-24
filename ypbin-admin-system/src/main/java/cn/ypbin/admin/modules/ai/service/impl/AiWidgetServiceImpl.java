@@ -9,6 +9,7 @@
  */
 package cn.ypbin.admin.modules.ai.service.impl;
 
+import cn.ypbin.admin.modules.ai.config.AiStreamProperties;
 import cn.ypbin.admin.modules.ai.entity.AiKnowledgeBase;
 import cn.ypbin.admin.modules.ai.mapper.AiKnowledgeBaseMapper;
 import cn.ypbin.admin.modules.ai.service.AiWidgetService;
@@ -23,7 +24,11 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.time.Duration;
+import java.util.concurrent.TimeoutException;
 import java.util.UUID;
+
+import reactor.core.publisher.Mono;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +52,9 @@ public class AiWidgetServiceImpl implements AiWidgetService {
 
     private final AiKnowledgeBaseMapper kbMapper;
     private final ObjectProvider<AiChatService> aiChatServiceProvider;
+
+    /** SSE/匿名问答超时配置 */
+    private final AiStreamProperties aiStreamProperties;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -91,13 +99,18 @@ public class AiWidgetServiceImpl implements AiWidgetService {
             // 匿名请求无登录上下文：显式绑定知识库所属租户，保证 RAG 检索与 AI 调用在正确租户内
             // 每次访问独立 conversationId：固定成 widget-{kbId} 会让所有匿名访客共享 Memory 历史
             String conversationId = "widget-" + kb.getId() + "-" + UUID.randomUUID();
-            List<String> tokens = TenantContext.executeWithTenant(kb.getTenantId(),
-                () -> aiChatService.chatWithKnowledge(
+            List<String> tokens = TenantContext.executeWithTenant(kb.getTenantId(), () -> {
+                Mono<List<String>> mono = aiChatService.chatWithKnowledge(
                         conversationId, question, String.valueOf(kb.getId()))
-                    .collectList()
-                    .block());
+                    .collectList();
+                return blockWithTimeout(mono);
+            });
             return tokens == null ? "" : String.join("", tokens);
         } catch (IllegalStateException e) {
+            if (isBlockTimeout(e)) {
+                log.warn("[ypbin-ai] 挂件问答超时: token={}", token);
+                throw new BusinessException("AI 响应超时，请稍后重试");
+            }
             // 模型未配置/密钥缺失等环境问题：记录日志并向调用方暴露明确的业务错误（非静默降级）
             log.warn("[ypbin-ai] 挂件问答失败: token={} err={}", token, e.getMessage());
             throw new BusinessException("AI 模型未配置，请在【AI 配置】中添加对话模型");
@@ -133,4 +146,22 @@ public class AiWidgetServiceImpl implements AiWidgetService {
         new SecureRandom().nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);
     }
+    /** 按 {@code ypbin.admin.ai.stream.anon-block-timeout-ms} 等待模型输出（<=0 表示不限）。 */
+    private List<String> blockWithTimeout(Mono<List<String>> mono) {
+        long timeoutMs = aiStreamProperties.getAnonBlockTimeoutMs();
+        return timeoutMs > 0 ? mono.block(Duration.ofMillis(timeoutMs)) : mono.block();
+    }
+
+    /**
+     * 判断是否 {@code block(Duration)} 超时：Reactor 以 cause 为 {@link TimeoutException} 的
+     * {@link IllegalStateException} 抛出，消息前缀作为兜底（不同版本文案可能调整）。
+     */
+    private static boolean isBlockTimeout(IllegalStateException e) {
+        if (e.getCause() instanceof TimeoutException) {
+            return true;
+        }
+        String message = e.getMessage();
+        return message != null && message.startsWith("Timeout on blocking read");
+    }
+
 }

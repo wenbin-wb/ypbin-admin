@@ -32,8 +32,8 @@ public final class AiChatSseSupport {
     }
 
     /** 构造只携带错误信息的 SSE 响应（立即发送并完成）。 */
-    public static SseEmitter errorEmitter(String message) {
-        SseEmitter emitter = new SseEmitter(0L);
+    public static SseEmitter errorEmitter(String message, long timeoutMs) {
+        SseEmitter emitter = new SseEmitter(timeoutMs);
         try {
             emitter.send(SseEmitter.event().name("error").data(message));
         } catch (Exception e) {
