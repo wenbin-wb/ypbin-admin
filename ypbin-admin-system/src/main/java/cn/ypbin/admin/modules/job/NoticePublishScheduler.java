@@ -27,6 +27,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>触发周期默认每分钟一次，可用 {@code ypbin.admin.notice-publish-scan-cron} 覆盖。</p>
  *
+ * <p>注意：{@code ypbin.xxl-job.enabled} 若被设为空串，Spring 的条件匹配会把本调度与执行器都视为关闭；
+ * 部署模板请显式写 {@code true} / {@code false}。</p>
+ *
  * @author wenbin
  * @since 2026-11-24
  */

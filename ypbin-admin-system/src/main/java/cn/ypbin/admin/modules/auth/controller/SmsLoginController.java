@@ -71,11 +71,12 @@ public class SmsLoginController {
     /**
      * IP 维度窗口限流。
      *
-     * @param clientIp 客户端 IP（取不到时为空，此时跳过 IP 维度，手机号维度仍生效）
+     * @param clientIp 客户端 IP（解析不到时 starter 会返回 {@code unknown}，与其它未知来源共用同一计数桶）
      */
     void checkIpLimit(String clientIp) {
         int limit = smsLimitProperties.getIpLimitCount();
         long windowSeconds = smsLimitProperties.getIpLimitWindowSeconds();
+        // 显式关闭或拿不到 IP（null/空白）时跳过；unknown 仍计数，避免绕过
         if (limit <= 0 || windowSeconds <= 0 || clientIp == null || clientIp.isBlank()) {
             return;
         }

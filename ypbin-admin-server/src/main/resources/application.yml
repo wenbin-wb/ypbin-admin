@@ -17,6 +17,10 @@ spring:
   threads:
     virtual:
       enabled: true             # JDK 21 虚拟线程：Tomcat 请求线程池切换为虚拟线程，提升 I/O 密集场景并发吞吐
+  task:
+    scheduling:
+      pool:
+        size: 2                 # 定时调度线程数：公告扫描与埋点聚合避免互相阻塞（默认单线程会串行）
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ypbin_admin}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
@@ -66,6 +70,16 @@ ypbin:
       tenant-id: ${ADMIN_BOOTSTRAP_TENANT_ID:1}    # 初始管理员归属租户
     job:
       reconcile-delay: ${ADMIN_JOB_RECONCILE_DELAY:30000}  # 通知投递对账延迟（毫秒）
+    # 公告定时发布/投递扫描的本地兜底 cron（仅在 ypbin.xxl-job.enabled=false 时生效；开启 XXL-JOB 后自动让位）
+    notice-publish-scan-cron: "${ADMIN_NOTICE_PUBLISH_SCAN_CRON:0 * * * * ?}"
+    auth:
+      sms:
+        ip-limit-count: ${ADMIN_SMS_IP_LIMIT_COUNT:20}              # 同 IP 窗口内最多发码次数（<=0 关闭 IP 维度）
+        ip-limit-window-seconds: ${ADMIN_SMS_IP_LIMIT_WINDOW_SECONDS:600}  # IP 维度窗口（秒）
+    ai:
+      stream:
+        sse-timeout-ms: ${ADMIN_AI_SSE_TIMEOUT_MS:600000}          # SSE 连接最长保持（毫秒，<=0 不超时）
+        anon-block-timeout-ms: ${ADMIN_AI_ANON_BLOCK_TIMEOUT_MS:60000}  # 匿名分享/挂件问答等待上限（毫秒，<=0 不限）
 
   # ---------- Web 层 ----------
   web:
