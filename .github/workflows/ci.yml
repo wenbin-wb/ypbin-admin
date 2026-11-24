@@ -43,19 +43,28 @@ jobs:
           echo "清理完成"
 
       - name: 校验 starter 依赖版本为最新 Release（防版本漂移）
+        # ⚠️ 必须带认证头：GitHub REST API 的未认证额度是 60 次/小时/IP，托管 runner 的出口 IP 是共享的
+        # ⇒ 实测出现随机 403（2026-10-13 main/PR、2026-11-19 boot 各一次）。随机红比没有门禁更坏。
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           REQ=$(grep -oP '(?<=<ypbin-starter.version>)[^<]+' pom.xml)
-          LATEST=$(curl -fsSL https://api.github.com/repos/wenbin-wb/ypbin-starter/releases/latest | grep -oP '"tag_name":\s*"v\K[^"]+')
+          LATEST=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/wenbin-wb/ypbin-starter/releases/latest | grep -oP '"tag_name":\s*"v\K[^"]+')
           echo "admin 依赖 starter ${REQ}，最新 Release v${LATEST}"
           [ "$REQ" = "$LATEST" ] || { echo "依赖版本落后，请升级至最新 Release"; exit 1; }
+          # 供下一步检出用：按声明的 Release tag，而不是默认分支
+          echo "STARTER_TAG=v${REQ}" >> "$GITHUB_ENV"
 
-      - name: 检出 ypbin-starter（版本以 admin pom 的 ypbin-starter.version 为准）
+      - name: 检出 ypbin-starter（**按声明的 Release tag**，不取 master）
+        # issue #233：原先取 `master`，与上一步刚断言过的「声明版本」是两回事——若 master 上已有、
+        # 而该 Release 里还没有的 API 被本仓使用，CI 会**假绿**（外部使用者编译失败）。
+        # 按 `v<声明版本>` 检出 ⇒ CI 验证的就是「消费者真正拿到的那份 starter」。
         uses: actions/checkout@v4
         with:
           repository: wenbin-wb/ypbin-starter
-          ref: master
+          ref: ${{ env.STARTER_TAG }}
           path: ypbin-starter
-
       - name: 本地安装 ypbin-starter
         run: mvn -B clean install -DskipTests -Djacoco.skip=true
         working-directory: ypbin-starter
