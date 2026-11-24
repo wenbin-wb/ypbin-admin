@@ -39,11 +39,15 @@ spring:
     encoding: UTF-8
 
 # ---------- Sa-Token 认证配置 ----------
+# ⚠️ 会话策略的**实际生效值**来自数据库 `sys_client`：登录时按 client_id 读 timeout/active_timeout，
+#    并用 SaLoginParameter 覆盖这里的全局值；本段只是「找不到客户端记录」时的兜底。
+#    当前种子 web-admin：timeout=2592000（30 天）、active_timeout=-1（禁用空闲过期，见 V2__data.sql）。
+#    要改会话策略，改库里的 sys_client 行（新增迁移脚本），不要只改本文件。
 sa-token:
   token-name: Authorization     # Token 请求头名
   token-prefix: Bearer          # Token 前缀
-  timeout: 2592000              # 固定有效期 30 天（秒）
-  active-timeout: 1800          # 活跃超时 30 分钟（秒）
+  timeout: 2592000              # 兜底：固定有效期 30 天（秒）；实际以 sys_client 为准
+  active-timeout: -1            # 兜底：-1 = 禁用空闲过期；实际以 sys_client 为准
   auto-renew: true              # 活跃用户自动续期
   is-read-cookie: false         # 不从 cookie 读 token（前后端分离）
   is-print: false               # 关闭启动 banner 打印

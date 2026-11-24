@@ -165,7 +165,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/wenbin-wb/ypbin-admin/boot/d
 mvn -f ypbin-admin-server/pom.xml spring-boot:run
 ```
 
-接口文档为 `http://localhost:8080/swagger-ui/index.html`。首次部署需通过 Bootstrap 环境变量（`ADMIN_BOOTSTRAP_ENABLED` / `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD`）创建平台管理员，成功后关闭 Bootstrap。开发种子数据预置 `admin / admin123` 可直接登录，仅供本地调试；首次登录须先修改密码。
+接口文档为 `http://localhost:8080/swagger-ui/index.html`。首次部署需通过 Bootstrap 环境变量（`ADMIN_BOOTSTRAP_ENABLED` / `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD`）创建平台管理员，成功后关闭 Bootstrap。开发种子数据预置平台管理员 `admin`（演示口令见根目录 `.env.example`，仅供本地调试）；首次登录须先修改密码。
 
 前端启动见 [ypbin-admin-ui](https://github.com/wenbin-wb/ypbin-admin-ui)。
 
