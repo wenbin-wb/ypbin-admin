@@ -9,7 +9,7 @@
  */
 package cn.ypbin.admin.modules.miniapp.common.controller;
 
-import cn.ypbin.admin.modules.auth.config.WechatMiniappProperties;
+import cn.ypbin.admin.modules.auth.config.WechatMiniappMultiProperties;
 import cn.ypbin.admin.modules.system.model.resp.NoticeResp;
 import cn.ypbin.admin.modules.system.service.SysNoticeService;
 import cn.ypbin.starter.core.exception.BusinessException;
@@ -40,7 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MiniappNoticeController {
 
     private final SysNoticeService noticeService;
-    private final WechatMiniappProperties wechatMiniappProperties;
+    private final WechatMiniappMultiProperties wechatMiniappProperties;
 
     /**
      * 最新一条公告（无公告时 data 为 null）。
@@ -49,7 +49,7 @@ public class MiniappNoticeController {
     public R<NoticeResp> latest(
         @RequestParam(value = "targetType", required = false) String targetType,
         @RequestParam(value = "targetCode", required = false) String targetCode) {
-        List<NoticeResp> list = noticeService.listPublishedNotices(wechatMiniappProperties.getClientId());
+        List<NoticeResp> list = noticeService.listPublishedNotices(wechatMiniappProperties.getDefaultClientId());
         if (list.isEmpty()) {
             return R.ok(null);
         }
@@ -61,7 +61,7 @@ public class MiniappNoticeController {
      */
     @GetMapping("/detail")
     public R<NoticeResp> detail(@RequestParam("id") Long id) {
-        NoticeResp notice = noticeService.getPublishedNotice(id, wechatMiniappProperties.getClientId());
+        NoticeResp notice = noticeService.getPublishedNotice(id, wechatMiniappProperties.getDefaultClientId());
         if (notice == null) {
             throw new BusinessException("公告不存在或已下架");
         }

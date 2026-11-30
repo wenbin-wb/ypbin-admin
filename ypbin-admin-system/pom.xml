@@ -122,6 +122,11 @@
             <groupId>org.dromara.sms4j</groupId>
             <artifactId>sms4j-spring-boot-starter</artifactId>
         </dependency>
+        <!-- 微信小程序 SDK：登录换 openid、小程序码、stable access_token，支持多小程序账号 -->
+        <dependency>
+            <groupId>com.github.binarywang</groupId>
+            <artifactId>weixin-java-miniapp</artifactId>
+        </dependency>
         <!-- URL/HTML 解析（URL/Sitemap 导入知识库文档） -->
         <dependency>
             <groupId>org.jsoup</groupId>

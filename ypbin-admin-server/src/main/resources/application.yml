@@ -80,20 +80,33 @@ ypbin:
     job:
       reconcile-delay: ${ADMIN_JOB_RECONCILE_DELAY:30000}  # 通知投递对账延迟（毫秒）
 
-  # ---------- 微信小程序登录 ----------
-  # 未配置 appid/secret 且未显式开启 mock 时登录直接失败（fail-closed），
-  # 避免「任意 code 换出稳定身份」的伪登录。生产必须保持 mock-enabled=false。
+  # ---------- 微信小程序（多账号，WxJava）----------
+  # 按客户端 ID 登记多个小程序账号：登录按请求 appid 选账号，小程序码按 appid 选账号。
+  # 未配置 appid/secret 的账号会被跳过注册，调用时显式失败（fail-closed），
+  # 绝不退化为「任意 code 换出稳定身份」的伪登录。生产必须保持 mock-enabled=false。
+  # 密钥经环境变量注入（WECHAT_MINIAPP_<客户端ID大写>_APPID / _SECRET），不落库不入仓。
   wechat:
     miniapp:
-      appid: ${WECHAT_MINIAPP_APPID:}
-      secret: ${WECHAT_MINIAPP_SECRET:}
+      # 未显式指定客户端时使用的账号（同时是公告投放的默认客户端）
+      default-client-id: ${WECHAT_MINIAPP_DEFAULT_CLIENT_ID:miniapp}
       mock-enabled: ${WECHAT_MINIAPP_MOCK_ENABLED:false}
-      client-id: ${WECHAT_MINIAPP_CLIENT_ID:miniapp}  # 公告等按客户端投放时使用
-      qrcode:
-        # 生产必须为 true：页面未发布时微信返回 41030，可第一时间暴露「码指向了不存在的页面」。
-        # 开发/体验版联调（页面尚未发布）时才改为 false（WECHAT_MINIAPP_QRCODE_CHECK_PATH=false）。
-        check-path: ${WECHAT_MINIAPP_QRCODE_CHECK_PATH:true}
-        env-version: ${WECHAT_MINIAPP_QRCODE_ENV_VERSION:release}
+      # 稳定版 access_token（/cgi-bin/stable_token）：多实例共享不会互相顶掉凭据，生产必须开启
+      stable-access-token: ${WECHAT_MINIAPP_STABLE_TOKEN:true}
+      accounts:
+        # 牌账清 CardTab
+        miniapp:
+          appid: ${WECHAT_MINIAPP_APPID:}
+          secret: ${WECHAT_MINIAPP_SECRET:}
+          # 生产必须为 true：页面未发布时微信返回 41030，可第一时间暴露「码指向了不存在的页面」。
+          # 开发/体验版联调（页面尚未发布）时才改为 false。
+          check-path: ${WECHAT_MINIAPP_QRCODE_CHECK_PATH:true}
+          env-version: ${WECHAT_MINIAPP_QRCODE_ENV_VERSION:release}
+        # 家庭菜单 FamilyMenu
+        familymenu:
+          appid: ${WECHAT_FAMILYMENU_APPID:}
+          secret: ${WECHAT_FAMILYMENU_SECRET:}
+          check-path: ${WECHAT_FAMILYMENU_QRCODE_CHECK_PATH:true}
+          env-version: ${WECHAT_FAMILYMENU_QRCODE_ENV_VERSION:release}
 
   # ---------- Web 层 ----------
   web:

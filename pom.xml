@@ -24,6 +24,10 @@
         <spring-boot.version>4.1.2</spring-boot.version>
         <ypbin-starter.version>4.4.0</ypbin-starter.version>
         <sms4j.version>3.3.5</sms4j.version>
+        <!-- 微信小程序 SDK（WxJava）。注意：4.8.6 在 Maven 中央仓库只有时间戳发布形态，
+             无 4.8.6 纯版本号目录（4.8.0 是最后一个纯版本号）。升级时同步核对
+             https://repo1.maven.org/maven2/com/github/binarywang/weixin-java-miniapp/maven-metadata.xml -->
+        <wx-java.version>4.8.6-20261108.214338</wx-java.version>
         <flatten-maven-plugin.version>1.8.0</flatten-maven-plugin.version>
         <lombok.version>1.18.48</lombok.version>
         <!-- 必须显式管理：不写版本时 Maven 会退回内置的 surefire 2.12.4，
@@ -69,6 +73,12 @@
                 <groupId>org.dromara.sms4j</groupId>
                 <artifactId>sms4j-spring-boot-starter</artifactId>
                 <version>${sms4j.version}</version>
+            </dependency>
+            <!-- 微信小程序 SDK（多账号 / stable access_token / 小程序码 / 登录换 openid） -->
+            <dependency>
+                <groupId>com.github.binarywang</groupId>
+                <artifactId>weixin-java-miniapp</artifactId>
+                <version>${wx-java.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

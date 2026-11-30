@@ -9,7 +9,8 @@
  */
 package cn.ypbin.admin.modules.auth.service;
 
-import cn.ypbin.admin.modules.auth.config.WechatMiniappProperties;
+import cn.binarywang.wx.miniapp.api.WxMaService;
+import cn.binarywang.wx.miniapp.bean.WxMaJscode2SessionResult;
 import cn.ypbin.admin.modules.auth.core.LoginSupport;
 import cn.ypbin.admin.modules.auth.core.MiniappLoginReq;
 import cn.ypbin.admin.modules.auth.model.resp.MiniappLoginResp;
@@ -18,29 +19,24 @@ import cn.ypbin.admin.modules.system.enums.UserStatusEnum;
 import cn.ypbin.admin.modules.system.model.resp.LoginResp;
 import cn.ypbin.admin.modules.system.service.SysUserService;
 import cn.ypbin.starter.core.exception.BusinessException;
-import java.time.Duration;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
+import me.chanjar.weixin.common.error.WxErrorException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
-import org.springframework.web.client.RestClient;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * 微信小程序登录服务。
  *
- * <p>以微信授权凭证 code 换取 openid，自动创建或更新系统用户，并由 {@link LoginSupport}
- * 完成 Sa-Token 登录会话建立与令牌签发。</p>
+ * <p>以微信授权凭证 code 换取 openid（WxJava {@code jsCode2SessionInfo}），自动创建或更新系统用户，
+ * 并由 {@link LoginSupport} 完成会话建立与令牌签发。</p>
  *
  * <p><b>失败一律显式抛出（fail-closed）</b>：openid 是后续所有接口的身份根，这里绝不能出现
- * 「换取失败就退化成 Mock/默认身份」的静默降级——那等于把「登录」变成任何人可自选身份的入口
- * （历史实现即为此形态：未配置 Secret 时返回 {@code mock_<code.hashCode()>}，同一 code 恒等同一
- * 账号，可被用于冒用他人身份）。</p>
+ * 「换取失败就退化成 Mock/默认身份」的静默降级——那等于把「登录」变成任何人可自选身份的入口。</p>
+ *
+ * <p><b>多账号</b>：按请求方传入的 appid 选择服务端已配置的小程序账号（Secret 始终取服务端配置，
+ * 不接受请求方提供），从而同时支持多个小程序。</p>
  *
  * @author wenbin
  * @since 2026-09-08
@@ -50,10 +46,6 @@ import tools.jackson.databind.ObjectMapper;
 public class MiniappLoginService {
 
     private static final Logger log = LoggerFactory.getLogger(MiniappLoginService.class);
-
-    private static final String WX_AUTH_URL =
-        "https://api.weixin.qq.com/sns/jscode2session?appid={appid}&secret={secret}"
-            + "&js_code={code}&grant_type=authorization_code";
 
     /** 端侧标识：小程序（基础契约不写死，由本端侧传入）。 */
     private static final String USER_TYPE_MINIAPP = "MINIAPP";
@@ -70,13 +62,9 @@ public class MiniappLoginService {
     /** 微信错误码：调用频率超限 */
     private static final int ERRCODE_FREQUENCY_LIMIT = 45011;
 
-    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
-    private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
-
     private final SysUserService userService;
     private final LoginSupport loginSupport;
-    private final ObjectMapper objectMapper;
-    private final WechatMiniappProperties wechatMiniappProperties;
+    private final WechatMiniappServiceManager wechatMiniappServiceManager;
 
     /**
      * 微信小程序登录。
@@ -85,14 +73,10 @@ public class MiniappLoginService {
      * @return 登录令牌与端侧渲染所需的最小身份信息
      */
     public MiniappLoginResp login(MiniappLoginReq req) {
-        if (StringUtils.hasText(req.getAppid())
-            && StringUtils.hasText(wechatMiniappProperties.getAppid())
-            && !req.getAppid().equals(wechatMiniappProperties.getAppid())) {
-            // 请求方给出的 appid 与服务端配置不一致：直接拒绝，避免用错凭据换取身份
-            throw new BusinessException("小程序 appid 与平台配置不一致");
-        }
+        // 请求方 appid 只用于选择账号：与任一已配置账号匹配即可，不参与换取凭据
+        wechatMiniappServiceManager.resolveByAppId(req.getAppid());
 
-        String openid = resolveOpenid(req.getCode());
+        String openid = resolveOpenid(req);
         String username = "wx_" + openid;
         SysUser user = userService.getOrCreateMiniappUser(username, req.getNickname(), req.getAvatarUrl());
         // 与账号密码登录保持一致：被禁用的账号不得建立会话
@@ -114,89 +98,52 @@ public class MiniappLoginService {
     /**
      * 解析微信 OpenID。
      *
-     * <p>三种去向，均为显式行为：凭据齐备→调微信官方接口（失败即抛）；凭据缺失且显式开启 Mock→
-     * 记录 WARN 后返回 Mock openid；凭据缺失且未开启 Mock→抛业务异常（fail-closed）。</p>
+     * <p>两种去向，均为显式行为：Mock 已显式开启→记录 WARN 后返回 Mock openid（仅本地开发）；
+     * 否则调微信官方接口，失败即抛（fail-closed）。</p>
      *
-     * @param code 微信登录凭证
+     * @param req 登录请求（含 code 与 appid）
      * @return openid
      */
-    private String resolveOpenid(@Nullable String code) {
+    private String resolveOpenid(MiniappLoginReq req) {
+        String code = req.getCode();
         if (!StringUtils.hasText(code)) {
             throw new BusinessException("微信登录凭证 code 不能为空");
         }
-        if (!wechatMiniappProperties.credentialsConfigured()) {
-            if (!wechatMiniappProperties.isMockEnabled()) {
-                // 不给出「静默 Mock」这条后路：未配置凭据时登录必须失败，否则任何人可用任意 code
-                // 换取一个稳定账号（同一 code 恒等同一身份），等同于免鉴权登录他人账号
-                throw new BusinessException("微信小程序登录未配置（缺少 appid/secret），已拒绝登录");
-            }
+        if (wechatMiniappServiceManager.isMockEnabled()) {
+            // 不给出「静默 Mock」这条后路：未显式开启时登录必须走真实换取，否则任何人可用任意 code
+            // 换取一个稳定账号（同一 code 恒等同一身份），等同于免鉴权登录他人账号
             log.warn("微信小程序登录运行在 Mock 模式（仅限本地开发；生产必须配置 appid/secret "
                 + "并保持 ypbin.wechat.miniapp.mock-enabled=false）");
             return MOCK_OPENID_PREFIX + Math.abs(code.hashCode());
         }
 
-        String resBody = callWechatSession(code);
-        if (!StringUtils.hasText(resBody)) {
-            throw new BusinessException("微信登录接口返回为空");
-        }
-        JsonNode node;
+        WxMaService service = wechatMiniappServiceManager.getServiceByAppId(req.getAppid());
         try {
-            node = objectMapper.readTree(resBody);
-        } catch (JacksonException e) {
-            log.error("解析微信 code2Session 响应失败: {}", resBody, e);
-            throw new BusinessException("解析微信登录响应失败");
-        }
-        JsonNode openidNode = node.get("openid");
-        if (openidNode == null || !StringUtils.hasText(openidNode.asText())) {
-            throw toWechatFailure(node, resBody);
-        }
-        return openidNode.asText();
-    }
-
-    /**
-     * 把微信侧失败响应转成可操作的业务异常。
-     *
-     * <p>code 一次性且有效期很短：端侧拿到「凭证失效」后换一个新 code 重试就能恢复，
-     * 而频控/配置类错误重试只会继续失败。两种情况的提示必须区分，否则端侧无法决定是否重试。</p>
-     *
-     * @param node    微信响应 JSON
-     * @param resBody 响应原文（仅用于日志）
-     * @return 带可操作提示的业务异常
-     */
-    private BusinessException toWechatFailure(JsonNode node, String resBody) {
-        JsonNode errcodeNode = node.get("errcode");
-        int errcode = errcodeNode == null ? 0 : errcodeNode.asInt(0);
-        // 微信侧失败原因（errcode/errmsg）必须落日志：不然线上只看到一句「登录失败」
-        log.error("微信 code2Session 换取 openid 失败: errcode={}, body={}", errcode, resBody);
-        if (errcode == ERRCODE_INVALID_CODE || errcode == ERRCODE_CODE_USED) {
-            return new BusinessException("微信登录凭证已失效，请重新授权");
-        }
-        if (errcode == ERRCODE_FREQUENCY_LIMIT) {
-            return new BusinessException("微信登录过于频繁，请稍后重试");
-        }
-        return new BusinessException("获取微信用户身份失败");
-    }
-
-    /**
-     * 调用微信 code2Session 接口（独立方法以便单测替换，不在测试里发真实外网请求）。
-     *
-     * @param code 微信登录凭证
-     * @return 响应原文
-     */
-    String callWechatSession(String code) {
-        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
-        requestFactory.setConnectTimeout(CONNECT_TIMEOUT);
-        requestFactory.setReadTimeout(READ_TIMEOUT);
-        RestClient restClient = RestClient.builder().requestFactory(requestFactory).build();
-        try {
-            return restClient.get()
-                .uri(WX_AUTH_URL, wechatMiniappProperties.getAppid(),
-                    wechatMiniappProperties.getSecret(), code)
-                .retrieve()
-                .body(String.class);
+            WxMaJscode2SessionResult result = service.jsCode2SessionInfo(code);
+            if (result == null || !StringUtils.hasText(result.getOpenid())) {
+                log.error("微信 code2Session 未返回 openid：appid={}", req.getAppid());
+                throw new BusinessException("获取微信用户身份失败");
+            }
+            return result.getOpenid();
+        } catch (BusinessException e) {
+            // 业务异常必须原样抛出：否则会被下面的 RuntimeException 兜底改写成「服务不可用」，
+            // 丢失「未返回 openid」等可定位的原因
+            throw e;
+        } catch (WxErrorException e) {
+            int errcode = e.getError() == null ? 0 : e.getError().getErrorCode();
+            // 微信侧失败原因（errcode/errmsg）必须落日志：不然线上只看到一句「登录失败」
+            log.error("微信 code2Session 换取 openid 失败：errcode={}，errmsg={}，appid={}",
+                errcode, e.getError() == null ? "" : e.getError().getErrorMsg(), req.getAppid(), e);
+            if (errcode == ERRCODE_INVALID_CODE || errcode == ERRCODE_CODE_USED) {
+                throw new BusinessException("微信登录凭证已失效，请重新授权");
+            }
+            if (errcode == ERRCODE_FREQUENCY_LIMIT) {
+                throw new BusinessException("微信登录过于频繁，请稍后重试");
+            }
+            throw new BusinessException("获取微信用户身份失败");
         } catch (RuntimeException e) {
-            // 抛出去由调用方转成业务异常：这里绝不回退 Mock（回退＝把网络故障变成身份伪造入口）
-            log.error("请求微信 code2Session 接口异常: appid={}", wechatMiniappProperties.getAppid(), e);
+            // 网络/初始化类异常：显式失败，绝不回退 Mock（回退＝把网络故障变成身份伪造入口）
+            log.error("请求微信 code2Session 接口异常：appid={}", req.getAppid(), e);
             throw new BusinessException("微信登录服务暂时不可用，请稍后重试");
         }
     }
