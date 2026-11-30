@@ -89,6 +89,11 @@ ypbin:
       secret: ${WECHAT_MINIAPP_SECRET:}
       mock-enabled: ${WECHAT_MINIAPP_MOCK_ENABLED:false}
       client-id: ${WECHAT_MINIAPP_CLIENT_ID:miniapp}  # 公告等按客户端投放时使用
+      qrcode:
+        # 生产必须为 true：页面未发布时微信返回 41030，可第一时间暴露「码指向了不存在的页面」。
+        # 开发/体验版联调（页面尚未发布）时才改为 false（WECHAT_MINIAPP_QRCODE_CHECK_PATH=false）。
+        check-path: ${WECHAT_MINIAPP_QRCODE_CHECK_PATH:true}
+        env-version: ${WECHAT_MINIAPP_QRCODE_ENV_VERSION:release}
 
   # ---------- Web 层 ----------
   web:

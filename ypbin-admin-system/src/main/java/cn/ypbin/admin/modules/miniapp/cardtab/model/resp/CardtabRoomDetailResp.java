@@ -76,4 +76,7 @@ public class CardtabRoomDetailResp {
 
     /** 创建时间（与 {@code create_time} 列同名） */
     private LocalDateTime createTime;
+
+    /** 入房邀请令牌（扫码/分享进房用；仅成员视图下发，匿名预览恒为空） */
+    private String inviteToken;
 }

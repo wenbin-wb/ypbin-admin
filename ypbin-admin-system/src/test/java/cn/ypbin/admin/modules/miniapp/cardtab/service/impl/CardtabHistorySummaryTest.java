@@ -25,6 +25,7 @@ import cn.ypbin.admin.modules.miniapp.cardtab.mapper.CardtabRoomEventMapper;
 import cn.ypbin.admin.modules.miniapp.cardtab.mapper.CardtabRoomMemberMapper;
 import cn.ypbin.admin.modules.miniapp.cardtab.model.resp.CardtabFrequentPlayerResp;
 import cn.ypbin.admin.modules.miniapp.cardtab.model.resp.CardtabHistorySummaryResp;
+import cn.ypbin.admin.modules.miniapp.cardtab.support.CardtabInviteSupport;
 import cn.ypbin.admin.modules.miniapp.cardtab.support.CardtabRoomAccessSupport;
 import cn.ypbin.admin.modules.miniapp.common.ws.RoomSocketRegistry;
 import cn.ypbin.admin.modules.miniapp.common.ws.WsTicketService;
@@ -65,8 +66,8 @@ class CardtabHistorySummaryTest {
         accessSupport = mock(CardtabRoomAccessSupport.class);
         when(accessSupport.currentUserId()).thenReturn(ME);
         service = spy(new CardtabRoomServiceImpl(memberMapper, mock(CardtabRoomEventMapper.class),
-            expenseMapper, mock(SysUserService.class), accessSupport, mock(WsTicketService.class),
-            mock(RoomSocketRegistry.class)));
+            expenseMapper, mock(SysUserService.class), accessSupport, mock(CardtabInviteSupport.class),
+            mock(WsTicketService.class), mock(RoomSocketRegistry.class)));
     }
 
     private CardtabRoom room(long id, LocalDateTime createTime) {

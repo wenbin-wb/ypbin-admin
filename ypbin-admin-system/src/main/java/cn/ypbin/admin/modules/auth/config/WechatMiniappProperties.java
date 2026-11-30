@@ -49,6 +49,31 @@ public class WechatMiniappProperties {
     /** 小程序对应的登录客户端 ID（公告等按客户端投放时使用） */
     private String clientId = "miniapp";
 
+    /** 小程序码（微信 getwxacodeunlimit）请求参数 */
+    private Qrcode qrcode = new Qrcode();
+
+    /**
+     * 小程序码请求参数。
+     *
+     * @author wenbin
+     * @since 2026-11-30
+     */
+    @Getter
+    @Setter
+    public static class Qrcode {
+
+        /**
+         * 是否校验 page 已存在于小程序的发布版本中。
+         *
+         * <p>微信默认 {@code true}：页面未发布时返回 errcode 41030。开发/体验版联调需显式置为
+         * {@code false}，生产必须保持 {@code true}。</p>
+         */
+        private boolean checkPath = true;
+
+        /** 小程序码打开的版本：release / trial / develop */
+        private String envVersion = "release";
+    }
+
     /**
      * 凭据是否齐备。
      *

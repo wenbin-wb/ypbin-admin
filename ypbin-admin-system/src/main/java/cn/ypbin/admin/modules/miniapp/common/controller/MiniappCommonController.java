@@ -11,6 +11,7 @@ package cn.ypbin.admin.modules.miniapp.common.controller;
 
 import cn.ypbin.admin.modules.miniapp.common.model.req.UserProfileUpdateReq;
 import cn.ypbin.admin.modules.miniapp.common.model.resp.MiniappUserResp;
+import cn.ypbin.admin.modules.miniapp.common.wx.WechatMiniappQrcodeService;
 import cn.ypbin.admin.modules.system.entity.SysUser;
 import cn.ypbin.admin.modules.system.service.SysUserService;
 import cn.ypbin.starter.core.exception.BusinessException;
@@ -46,6 +47,7 @@ public class MiniappCommonController {
 
     private final SysUserService userService;
     private final FileStorageService fileStorageService;
+    private final WechatMiniappQrcodeService wechatMiniappQrcodeService;
 
     /**
      * 获取当前登录用户资料。
@@ -100,25 +102,22 @@ public class MiniappCommonController {
     /**
      * 获取小程序码。
      *
-     * <p><b>当前未接入微信 getwxacode 接口</b>，故 {@code qrcodeUrl} 恒为空串。选用「返回空串」
-     * 而非抛异常，是因为端侧已按「空即未生成」渲染占位（生成中/生成失败提示），抛异常会让
-     * 二维码弹窗直接报错；空串是端侧已处理的既有形态（向后兼容）。</p>
+     * <p>返回的 {@code qrcodeUrl} 是 {@code data:image/jpeg;base64,...} 形式的 data URI，调用方可直接作为
+     * 图片地址展示；同一 scene/page 一天内复用缓存，避免重复消耗微信调用额度。</p>
      *
-     * <p>TODO 接入微信 getwxacodeUnlimit 后返回真实图片地址；届时本方法需
-     * 复用 {@code WechatMiniappProperties} 的 appid/secret 并显式设置超时。</p>
+     * <p>失败一律抛业务异常（凭据缺失、页面未发布、频率超限等），<b>不再返回空串</b>：空串会让调用方把
+     * 「没有码」当成正常结果渲染成占位图，调用方无从区分「生成失败」与「尚未实现」。</p>
      */
     @GetMapping("/miniapp/wx/qrcode")
     public R<Map<String, String>> getQrcode(
         @RequestParam("scene") String scene,
         @RequestParam(value = "page", required = false) String page,
         @RequestParam(value = "appId", required = false) String appId) {
-        // 留痕：调用方无法从空串区分「未实现」与「生成失败」，日志是唯一线索
-        log.warn("小程序码生成尚未接入微信接口，返回空地址；scene={}，page={}，appId={}",
-            scene, page, appId);
+        wechatMiniappQrcodeService.checkAppId(appId);
         Map<String, String> res = new HashMap<>();
         res.put("scene", scene);
         res.put("page", page != null ? page : "");
-        res.put("qrcodeUrl", "");
+        res.put("qrcodeUrl", wechatMiniappQrcodeService.getQrcode(scene, page));
         return R.ok(res);
     }
 

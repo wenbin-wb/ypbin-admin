@@ -28,7 +28,7 @@ public class CardtabRoomJoinReq {
     /** 房间口令/房间号 */
     private String roomCode;
 
-    /** 邀请 Token（可选） */
+    /** 入房邀请令牌（扫码/分享入房时携带；与房间绑定，服务端签发） */
     private String inviteToken;
 
     /** 昵称（可选） */
