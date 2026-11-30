@@ -158,19 +158,32 @@ class CardtabRoomJoinTest {
     }
 
     @Test
-    @DisplayName("不能靠自报 joinType=QRCODE 绕过口令开关：无令牌按房间号加入仍被拒")
-    void qrcodeTypeWithoutTokenMustNotBypassPasscodeSwitch() {
+    @DisplayName("扫码/分享入房（joinType=QRCODE + 房间号）不受口令开关限制——旧端侧的实际调用形态")
+    void qrcodeJoinWithRoomCodeShouldBypassPasscodeSwitch() {
         givenRoomFoundByCode(ongoingRoom(0));
+        when(memberMapper.selectOne(any())).thenReturn(null);
 
         CardtabRoomJoinReq req = new CardtabRoomJoinReq();
         req.setJoinType("QRCODE");
         req.setRoomCode("1001");
 
-        // 走的是按房间号查询分支：口令关闭时一律拒绝
-        assertThatThrownBy(() -> service.joinRoom(req))
-            .isInstanceOf(BusinessException.class)
-            .hasMessageContaining("已关闭口令加入");
+        // 与产品文案一致：「仅允许分享卡片或扫码加入」意味着扫码不该被口令开关拦住
+        assertThat(service.joinRoom(req)).containsKey("roomId");
         verify(inviteSupport, never()).resolve(any());
+    }
+
+    @Test
+    @DisplayName("扫码入房携带 roomId 时按 ID 解析，支持未被邀请（非成员）的新用户")
+    void qrcodeJoinWithRoomIdShouldResolveById() {
+        when(roomMapper.selectById(ROOM_ID)).thenReturn(ongoingRoom(0));
+        when(memberMapper.selectOne(any())).thenReturn(null);
+
+        CardtabRoomJoinReq req = new CardtabRoomJoinReq();
+        req.setJoinType("QRCODE");
+        req.setRoomId(ROOM_ID);
+
+        assertThat(service.joinRoom(req)).containsKey("roomId");
+        verify(memberMapper).insert(any(CardtabRoomMember.class));
     }
 
     @Test

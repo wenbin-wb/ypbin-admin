@@ -22,8 +22,11 @@ import lombok.Setter;
 @Setter
 public class CardtabRoomJoinReq {
 
-    /** 加入类型：PASSCODE / QRCODE / INVITE */
+    /** 加入类型：PASSCODE（房间口令）/ QRCODE（扫码或分享卡片） */
     private String joinType;
+
+    /** 房间 ID（扫码/分享入房时携带；来自小程序码 scene 或分享卡片链接） */
+    private Long roomId;
 
     /** 房间口令/房间号 */
     private String roomCode;

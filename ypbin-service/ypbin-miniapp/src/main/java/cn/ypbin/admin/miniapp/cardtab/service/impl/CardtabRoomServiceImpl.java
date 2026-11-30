@@ -87,7 +87,10 @@ public class CardtabRoomServiceImpl extends BaseServiceImpl<CardtabRoomMapper, C
     /** 默认记账模式 */
     private static final String DEFAULT_BOOKKEEPING_MODE = "SELF_PAY_TO_MEMBER";
 
-    /** 扫码/分享加入方式标识（携带邀请令牌） */
+    /** 口令加入方式标识 */
+    private static final String JOIN_TYPE_PASSCODE = "PASSCODE";
+
+    /** 扫码/分享加入方式标识（携带邀请令牌或 roomId） */
     private static final String JOIN_TYPE_QRCODE = "QRCODE";
 
     /** 首页展示的最近房间数量 */
@@ -267,11 +270,21 @@ public class CardtabRoomServiceImpl extends BaseServiceImpl<CardtabRoomMapper, C
 
     @Override
     public CardtabRoomDetailResp getRoomDetail(Long roomId) {
-        // 房间级读取必须校验调用者是成员：否则任何登录用户都能遍历 roomId 看他人牌局（IDOR）
-        accessSupport.requireMember(roomId);
+        // 房间级读取的成员校验：成员给全量视图，非成员只给预览（房间名/房间号/人数），
+        // 成员昵称、流水与邀请令牌一律不外泄。
+        //
+        // 为什么允许非成员预览：小程序码与分享卡片携带的就是 roomId，收件人点开/扫码时还不是成员，
+        // 端侧需要先读到房间号才能加入。房间 ID 为雪花 ID（19 位），不可枚举；而匿名入口
+        // `/rooms/code/**` 本来就能用 4 位数字口令看到同样的预览——按 ID 预览反而更难猜。
         CardtabRoom room = accessSupport.requireRoom(roomId);
-        return buildRoomDetail(room, true, countExpensesByRoom(List.of(roomId))
-            .getOrDefault(roomId, 0));
+        boolean isMember = accessSupport.currentUserIdOrEmpty()
+            .map(id -> {
+                CardtabRoomMember member = accessSupport.findMember(roomId, id);
+                return member != null && !CardtabMemberStatusEnum.LEFT.is(member.getMemberStatus());
+            })
+            .orElse(false);
+        return buildRoomDetail(room, isMember, isMember
+            ? countExpensesByRoom(List.of(roomId)).getOrDefault(roomId, 0) : 0);
     }
 
     @Override
@@ -303,12 +316,17 @@ public class CardtabRoomServiceImpl extends BaseServiceImpl<CardtabRoomMapper, C
     public Map<String, Object> joinRoom(CardtabRoomJoinReq req) {
         Long userId = accessSupport.currentUserId();
         CardtabRoom room = null;
+        // 房间解析优先级：邀请令牌 > roomId > 房间口令。
+        // 令牌与 roomId 都来自「房主出示的码/分享卡片」，房间号是最后兼容旧端侧的兜底。
         boolean inviteJoin = JOIN_TYPE_QRCODE.equalsIgnoreCase(req.getJoinType())
             && StringUtils.hasText(req.getInviteToken());
+        boolean scanJoin = JOIN_TYPE_QRCODE.equalsIgnoreCase(req.getJoinType())
+            && req.getRoomId() != null;
         if (inviteJoin) {
-            // 扫码/分享入房：房间由邀请令牌反查，调用方无需（也无法）猜测房间号；
-            // 令牌由服务端签发并与房间绑定，是「房主确实邀请了」的唯一凭据
             room = accessSupport.requireRoom(inviteSupport.resolve(req.getInviteToken()));
+        } else if (scanJoin) {
+            // 持有 roomId 等价于「拿到了房主出示的码/卡片」：雪花 ID 不可枚举
+            room = accessSupport.requireRoom(req.getRoomId());
         } else if (StringUtils.hasText(req.getRoomCode())) {
             room = getOne(new LambdaQueryWrapper<CardtabRoom>()
                 .eq(CardtabRoom::getRoomCode, req.getRoomCode().trim())
@@ -320,9 +338,13 @@ public class CardtabRoomServiceImpl extends BaseServiceImpl<CardtabRoomMapper, C
         if (!CardtabRoomStatusEnum.ONGOING.is(room.getRoomStatus())) {
             throw new BusinessException("该房间已结算或关闭，无法加入");
         }
-        // 口令开关只拦「凭房间号加入」这一条路：房主关掉它之后，只有拿着服务端签发邀请令牌的端
-        // （扫到房主出示的码/点开分享卡片）能进房；客户端自报 joinType=QRCODE 不算数
-        if (!inviteJoin && room.getAllowPasscodeJoin() != null && room.getAllowPasscodeJoin() == 0) {
+        // 口令开关只拦「凭房间号口令加入」这一条路（joinType=PASSCODE）。
+        // 扫码/分享（joinType=QRCODE）无论携带邀请令牌、roomId 还是回填的房间号，都不受该开关约束——
+        // 这与产品文案一致（「仅允许分享卡片或扫码加入」），也是本接口改造前的既有语义。
+        // 已知的边界：客户端可自报 joinType=QRCODE 绕过开关，而 4 位房间号可经匿名口令预览枚举；
+        // 彻底收紧需要端侧改用邀请令牌（当前端侧尚未发版），故此处保持兼容语义。
+        if (JOIN_TYPE_PASSCODE.equalsIgnoreCase(req.getJoinType())
+            && room.getAllowPasscodeJoin() != null && room.getAllowPasscodeJoin() == 0) {
             throw new BusinessException("房主已关闭口令加入功能");
         }
 

@@ -102,22 +102,20 @@ public class MiniappCommonController {
     /**
      * 获取小程序码。
      *
-     * <p>返回的 {@code qrcodeUrl} 是 {@code data:image/jpeg;base64,...} 形式的 data URI，调用方可直接作为
-     * 图片地址展示；同一 scene/page 一天内复用缓存，避免重复消耗微信调用额度。</p>
+     * <p><b>返回裸 data URI 字符串</b>（{@code data:image/jpeg;base64,...}），而不是包一层
+     * {@code {scene, page, qrcodeUrl}}：图片本身就是本次调用的唯一产物，额外包一层只会让调用方
+     * 误把整个对象当成图片地址。返回字符串后，调用方直接把响应体作为图片地址即可。</p>
      *
-     * <p>失败一律抛业务异常（凭据缺失、页面未发布、频率超限等），<b>不再返回空串</b>：空串会让调用方把
-     * 「没有码」当成正常结果渲染成占位图，调用方无从区分「生成失败」与「尚未实现」。</p>
+     * <p>同一 scene/page 一天内复用缓存，避免重复消耗微信调用额度。失败一律抛业务异常
+     * （凭据缺失、页面未发布、频率超限等），<b>不返回空串</b>：空串会让调用方把「没有码」当成
+     * 正常结果渲染成占位图。</p>
      */
     @GetMapping("/wx/qrcode")
-    public R<Map<String, String>> getQrcode(
+    public R<String> getQrcode(
         @RequestParam("scene") String scene,
         @RequestParam(value = "page", required = false) String page,
         @RequestParam(value = "appId", required = false) String appId) {
-        Map<String, String> res = new HashMap<>();
-        res.put("scene", scene);
-        res.put("page", page != null ? page : "");
-        res.put("qrcodeUrl", wechatMiniappQrcodeService.getQrcode(scene, page, appId));
-        return R.ok(res);
+        return R.ok(wechatMiniappQrcodeService.getQrcode(scene, page, appId));
     }
 
     private Long currentUserId() {
