@@ -19,7 +19,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import cn.ypbin.admin.auth.config.WechatMiniappProperties;
+import cn.ypbin.admin.common.config.WechatMiniappProperties;
 import cn.ypbin.admin.auth.dto.MiniappLoginReq;
 import cn.ypbin.admin.system.api.feign.ISystemClient;
 import cn.ypbin.admin.system.model.dto.SysUserDto;

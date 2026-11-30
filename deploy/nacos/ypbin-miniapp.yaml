@@ -14,7 +14,21 @@ ypbin:
     excludes:
       - /actuator/**
   # 公告按客户端投放：小程序在 sys_client 中的客户端 ID
+  # 写死字面量而非 ${WECHAT_MINIAPP_CLIENT_ID:miniapp}：该值不是凭据、也不随部署环境变化，
+  # 与 MiniappNoticeProperties 的代码默认值一致；用占位符会引入「模板引用了却无人提供」的部署缺口
+  # （DeployNacosPlaceholderTest 会拦下）。
   miniapp:
     notice:
-      client-id: ${WECHAT_MINIAPP_CLIENT_ID:miniapp}
-
+      client-id: miniapp
+  # ---------- 微信小程序（小程序码）----------
+  # 与 ypbin-auth 共用同一组凭据：install.sh 从 deploy/.env 替换下面两个占位符。
+  # 未配置时小程序码生成 fail-closed 直接报错（不返回空图），与登录同口径。
+  wechat:
+    miniapp:
+      appid: ${WECHAT_MINIAPP_APPID:}
+      secret: ${WECHAT_MINIAPP_SECRET:}
+      qrcode:
+        # 生产必须为 true：页面未发布时微信返回 41030，可第一时间暴露"码指向了不存在的页面"。
+        # 开发/体验版联调（页面尚未发布）时才改为 false。
+        check-path: true
+        env-version: release

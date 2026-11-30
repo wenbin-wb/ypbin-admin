@@ -29,6 +29,7 @@ import cn.ypbin.admin.miniapp.cardtab.model.resp.CardtabHomeSummaryResp;
 import cn.ypbin.admin.miniapp.cardtab.model.resp.CardtabRoomDetailResp;
 import cn.ypbin.admin.miniapp.cardtab.model.resp.CardtabRoomMemberResp;
 import cn.ypbin.admin.miniapp.cardtab.service.CardtabRoomService;
+import cn.ypbin.admin.miniapp.cardtab.support.CardtabInviteSupport;
 import cn.ypbin.admin.miniapp.cardtab.support.CardtabRoomAccessSupport;
 import cn.ypbin.admin.miniapp.common.ws.RoomSocketRegistry;
 import cn.ypbin.admin.miniapp.common.ws.WsTicketService;
@@ -86,8 +87,8 @@ public class CardtabRoomServiceImpl extends BaseServiceImpl<CardtabRoomMapper, C
     /** 默认记账模式 */
     private static final String DEFAULT_BOOKKEEPING_MODE = "SELF_PAY_TO_MEMBER";
 
-    /** 口令加入方式标识 */
-    private static final String JOIN_TYPE_PASSCODE = "PASSCODE";
+    /** 扫码/分享加入方式标识（携带邀请令牌） */
+    private static final String JOIN_TYPE_QRCODE = "QRCODE";
 
     /** 首页展示的最近房间数量 */
     private static final int HOME_RECENT_ROOM_LIMIT = 5;
@@ -116,6 +117,7 @@ public class CardtabRoomServiceImpl extends BaseServiceImpl<CardtabRoomMapper, C
     private final CardtabExpenseMapper expenseMapper;
     private final ISystemClient systemClient;
     private final CardtabRoomAccessSupport accessSupport;
+    private final CardtabInviteSupport inviteSupport;
     private final WsTicketService wsTicketService;
     private final RoomSocketRegistry roomSocketRegistry;
 
@@ -301,7 +303,13 @@ public class CardtabRoomServiceImpl extends BaseServiceImpl<CardtabRoomMapper, C
     public Map<String, Object> joinRoom(CardtabRoomJoinReq req) {
         Long userId = accessSupport.currentUserId();
         CardtabRoom room = null;
-        if (StringUtils.hasText(req.getRoomCode())) {
+        boolean inviteJoin = JOIN_TYPE_QRCODE.equalsIgnoreCase(req.getJoinType())
+            && StringUtils.hasText(req.getInviteToken());
+        if (inviteJoin) {
+            // 扫码/分享入房：房间由邀请令牌反查，调用方无需（也无法）猜测房间号；
+            // 令牌由服务端签发并与房间绑定，是「房主确实邀请了」的唯一凭据
+            room = accessSupport.requireRoom(inviteSupport.resolve(req.getInviteToken()));
+        } else if (StringUtils.hasText(req.getRoomCode())) {
             room = getOne(new LambdaQueryWrapper<CardtabRoom>()
                 .eq(CardtabRoom::getRoomCode, req.getRoomCode().trim())
                 .orderByDesc(CardtabRoom::getId), false);
@@ -312,8 +320,9 @@ public class CardtabRoomServiceImpl extends BaseServiceImpl<CardtabRoomMapper, C
         if (!CardtabRoomStatusEnum.ONGOING.is(room.getRoomStatus())) {
             throw new BusinessException("该房间已结算或关闭，无法加入");
         }
-        if (JOIN_TYPE_PASSCODE.equalsIgnoreCase(req.getJoinType())
-            && room.getAllowPasscodeJoin() != null && room.getAllowPasscodeJoin() == 0) {
+        // 口令开关只拦「凭房间号加入」这一条路：房主关掉它之后，只有拿着服务端签发邀请令牌的端
+        // （扫到房主出示的码/点开分享卡片）能进房；客户端自报 joinType=QRCODE 不算数
+        if (!inviteJoin && room.getAllowPasscodeJoin() != null && room.getAllowPasscodeJoin() == 0) {
             throw new BusinessException("房主已关闭口令加入功能");
         }
 
@@ -486,6 +495,9 @@ public class CardtabRoomServiceImpl extends BaseServiceImpl<CardtabRoomMapper, C
         }
 
         resp.setMembers(members.stream().map(this::toMemberResp).toList());
+        // 邀请令牌只随成员视图下发：房主把二维码/分享卡片发给谁由他决定，
+        // 匿名预览（口令查询入口）不得带出，否则等于公开邀请凭证
+        resp.setInviteToken(inviteSupport.issue(room.getId()));
 
         Page<CardtabRoomEvent> eventPage = new Page<>(1, ROOM_DETAIL_EVENT_LIMIT);
         Page<CardtabRoomEvent> events = eventMapper.selectPage(eventPage,

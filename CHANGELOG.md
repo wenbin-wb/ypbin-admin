@@ -6,6 +6,39 @@
 
 ## [未发布]
 
+### 修复（2026-11-30）· 小程序房间码（扫码进房二维码）不显示
+
+- **根因**：`/miniapp/wx/qrcode` 自建立起就是空壳（恒定返回 `qrcodeUrl=""`，从未接入微信
+  `getwxacodeunlimit`），端侧又把返回的**对象**当图片地址赋给 `<image :src>`（得到 `[object Object]`，
+  既非空串也非有效 URL），两处叠加导致二维码区域白板且没有任何提示。
+- **后端**：新增 `WechatMiniappQrcodeService` 真正调用微信接口 B（unlimited，无数量上限）：
+  - `access_token` 按 appid 缓存到 Redis（比微信 `expires_in` 提前 5 分钟过期），被微信判定失效
+    （40001/40014/42001）时强制刷新并重试一次；微信调用显式设置连接 5s / 读取 10s 超时。
+  - 成功返回 `data:image/jpeg|png;base64,...`（按文件头识别 PNG），同一 scene/page 缓存一天；
+    失败（凭据缺失、41030 页面未发布、45009 限流等）**显式抛业务异常并落 errcode 日志**，不再返回空串。
+  - `WechatMiniappProperties` 从 `ypbin-auth` 迁到 `ypbin-common` 供 auth 与 miniapp 共用（auth 侧
+    `mock-enabled` 语义与默认值不变），新增 `ypbin.wechat.miniapp.qrcode.*`（`check-path`、`env-version`）。
+- **入房链路**：小程序码的 scene 由「房间 ID」改为**服务端签发的房间邀请令牌**（`CardtabInviteSupport`，
+  与房间绑定、7 天有效、24 位随机十六进制）：
+  - `joinRoom` 支持凭 `inviteToken` 反查房间直接入房，不再要求先调「房间详情」——该接口要求调用者已是
+    成员，导致**非成员扫码必然失败**（`getRoomDetail` 被拒后 roomCode 为空，`joinRoom` 再报未找到房间）。
+  - 口令开关语义收紧为「只拦凭房间号加入」：客户端自报 `joinType=QRCODE` 不再能绕过
+    `allowPasscodeJoin`，必须持服务端签发的令牌。
+  - 邀请令牌只随**成员视图**下发（匿名口令预览不带），分享卡片与小程序码同源携带该令牌。
+- **端侧（CardTab）**：`getRoomQrcode` 取 `res.qrcodeUrl`（此前整包返回对象）；二维码按
+  `room.inviteToken` 生成，切换房间时丢弃上一房间的码，`<image>` 补 `@error` 回落占位；
+  join 页按 `scene=令牌` 入房、`code=房间号` 预填口令，首页扫码解析同步调整。
+  家庭菜单端 `getRoomQrcode` 同样改为取 `qrcodeUrl` 字段并补 `@error`。
+- **部署**：`deploy/nacos/ypbin-miniapp.yaml` 补 `ypbin.wechat.miniapp` 配置（与 auth 同一组
+  `${WECHAT_MINIAPP_APPID}/${WECHAT_MINIAPP_SECRET}` 占位符，install.sh 已覆盖该文件的替换）；
+  `deploy/docker-compose.yml` 给 `ypbin-miniapp` 容器注入这两个环境变量。
+- **测试**：新增 `WechatMiniappQrcodeServiceTest`（13 条：凭据缺失显式失败、成功返回 data URI、
+  缓存命中不调微信、scene/page 校验、失效凭据刷新重试一次、刷新后仍失败、41030/45009 错误可读、
+  失败响应缺 Content-Type 时按体首字节识别 JSON、PNG 前缀识别、appid 一致性）、
+  `CardtabInviteSupportTest`（6 条：令牌复用与续期、正反查、字符串化房间号容错、失效令牌拒绝）与
+  `CardtabRoomJoinTest`（6 条：令牌入房免读详情、口令开关只拦非令牌、自报 QRCODE 不能绕过、无效令牌
+  不回退按房间号查找、已结算房间拒绝、令牌按房间稳定）。
+
 ### 变更（2026-11-06）· starter 升级至 4.4.0
 
 - `ypbin-starter.version` `4.2.1` → `4.4.0`：补齐 4.3.0 的访问黑名单/自动封禁、网关限流原子计数、

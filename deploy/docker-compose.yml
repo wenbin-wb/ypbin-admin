@@ -201,6 +201,11 @@ services:
       # Nacos 服务端已开启鉴权：配置拉取依赖这组账号（缺值 compose 直接报错）
       NACOS_USERNAME: ${NACOS_USERNAME:?请在deploy/.env设置NACOS_USERNAME}
       NACOS_PASSWORD: ${NACOS_PASSWORD:?请在deploy/.env设置NACOS_PASSWORD}
+      # 小程序码生成凭据：与 ypbin-auth 同一组 appid/secret，由 Nacos ypbin-miniapp.yaml 的
+      # ${WECHAT_MINIAPP_APPID:}/${WECHAT_MINIAPP_SECRET:} 占位符从容器环境解析。
+      # 未配置=空串，小程序码接口 fail-closed 直接报错（不返回空图）。
+      WECHAT_MINIAPP_APPID: ${WECHAT_MINIAPP_APPID:-}
+      WECHAT_MINIAPP_SECRET: ${WECHAT_MINIAPP_SECRET:-}
     ports:
       - "${INTERNAL_BIND_ADDR:-0.0.0.0}:18084:18084"
     depends_on:

@@ -9,7 +9,7 @@
  */
 package cn.ypbin.admin.auth.service;
 
-import cn.ypbin.admin.auth.config.WechatMiniappProperties;
+import cn.ypbin.admin.common.config.WechatMiniappProperties;
 import cn.ypbin.admin.auth.dto.MiniappLoginReq;
 import cn.ypbin.admin.system.api.feign.ISystemClient;
 import cn.ypbin.admin.system.model.dto.SysUserDto;
