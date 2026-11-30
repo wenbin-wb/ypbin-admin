@@ -14,48 +14,66 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import cn.ypbin.admin.common.config.WechatMiniappProperties;
+import cn.binarywang.wx.miniapp.api.WxMaService;
+import cn.binarywang.wx.miniapp.bean.WxMaJscode2SessionResult;
 import cn.ypbin.admin.auth.dto.MiniappLoginReq;
+import cn.ypbin.admin.common.config.WechatMiniappMultiProperties.Account;
+import cn.ypbin.admin.common.config.WechatMiniappServiceManager;
 import cn.ypbin.admin.system.api.feign.ISystemClient;
 import cn.ypbin.admin.system.model.dto.SysUserDto;
 import cn.ypbin.admin.system.model.resp.LoginResp;
 import cn.ypbin.starter.core.exception.BusinessException;
 import cn.ypbin.starter.core.model.R;
+import me.chanjar.weixin.common.error.WxError;
+import me.chanjar.weixin.common.error.WxErrorException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link MiniappLoginService} 单元测试。
  *
- * <p><b>为什么必须先测这里</b>：openid 是小程序侧全部接口的身份根，而历史实现有一条
- * 「未配置 Secret 就返回 {@code mock_<code.hashCode()>}」的静默兜底——同一 code 恒等同一账号，
- * 等于任何人可用任意 code 登录成他人。本测试把该行为钉死为「失败必须显式抛出」。</p>
+ * <p><b>为什么必须先测这里</b>：openid 是小程序侧全部接口的身份根——一旦出现「换取失败就
+ * 退化成 Mock/默认身份」的静默降级，等于任何人可用任意 code 登录成他人。本测试把该行为钉死为
+ * 「失败必须显式抛出」。</p>
  *
- * <p>不发起真实外网请求：{@code callWechatSession} 由子类替换。</p>
+ * <p>微信调用由 mock 的 WxJava 服务承接，不发起真实外网请求。</p>
  *
  * @author wenbin
  * @since 2026-10-15
  */
 class MiniappLoginServiceTest {
 
+    private static final String APPID = "wx-app";
+
     private ISystemClient systemClient;
     private LoginSupport loginSupport;
-    private WechatMiniappProperties properties;
+    private WechatMiniappServiceManager serviceManager;
+    private WxMaService wxMaService;
     private MiniappLoginService service;
 
     @BeforeEach
     void setUp() {
         systemClient = mock(ISystemClient.class);
         loginSupport = mock(LoginSupport.class);
-        properties = new WechatMiniappProperties();
-        service = new MiniappLoginService(systemClient, loginSupport, new ObjectMapper(), properties);
+        serviceManager = mock(WechatMiniappServiceManager.class);
+        wxMaService = mock(WxMaService.class);
+        when(serviceManager.resolveByAppId(any())).thenReturn(account());
+        when(serviceManager.getServiceByAppId(any())).thenReturn(wxMaService);
+        service = new MiniappLoginService(systemClient, loginSupport, serviceManager);
+    }
+
+    private Account account() {
+        Account account = new Account();
+        account.setAppid(APPID);
+        account.setSecret("wx-secret");
+        return account;
     }
 
     private MiniappLoginReq req(String code) {
@@ -64,81 +82,71 @@ class MiniappLoginServiceTest {
         return req;
     }
 
-    /** 可替换微信响应的测试替身：不触碰网络 */
-    private MiniappLoginService serviceWithWechatResponse(String response) {
-        MiniappLoginService stub = new MiniappLoginService(systemClient, loginSupport,
-            new ObjectMapper(), properties) {
-            @Override
-            String callWechatSession(String code) {
-                return response;
-            }
-        };
-        return stub;
+    private void givenWechatReturnsOpenid(String openid) throws WxErrorException {
+        WxMaJscode2SessionResult result = new WxMaJscode2SessionResult();
+        result.setOpenid(openid);
+        when(wxMaService.jsCode2SessionInfo(anyString())).thenReturn(result);
     }
 
-    private void mockUserCreated() {
-        SysUserDto dto = new SysUserDto();
-        dto.setId(99L);
-        dto.setUsername("wx_openid-abc");
+    private void givenWechatFails(int errcode, String errmsg) throws WxErrorException {
+        when(wxMaService.jsCode2SessionInfo(anyString()))
+            .thenThrow(new WxErrorException(new WxError(errcode, errmsg)));
+    }
+
+    private void mockUserAndLogin() {
+        SysUserDto user = new SysUserDto();
+        user.setId(99L);
+        user.setUsername("wx_openid-abc");
+        user.setNickname("微信用户");
         when(systemClient.getOrCreateUserByUsername(anyString(), any(), any(), anyString(), anyString()))
-            .thenReturn(R.ok(dto));
+            .thenReturn(R.ok(user));
         when(loginSupport.completeLogin(any(), anyString(), any(), any()))
-            .thenReturn(loginResp("token-xyz"));
-    }
-
-    /** 构造登录响应（令牌 + 端侧所需身份字段） */
-    private LoginResp loginResp(String token) {
-        LoginResp resp = new LoginResp();
-        resp.setAccessToken(token);
-        resp.setUserId(99L);
-        resp.setNickname("微信用户");
-        return resp;
+            .thenReturn(new LoginResp("token-xyz", false));
     }
 
     @Test
-    @DisplayName("未配置 appid/secret 且未开 Mock：拒绝登录，绝不退化为 mock 身份（防身份伪造）")
+    @DisplayName("未配置 appid/secret：拒绝登录，绝不退化为 mock 身份（防身份伪造）")
     void missingCredentialsShouldFailClosed() {
-        // properties 全部为空 = 部署漏配
-        assertThatThrownBy(() -> service.login(req("any-code"), "127.0.0.1", null))
+        when(serviceManager.resolveByAppId(any()))
+            .thenThrow(new BusinessException("微信小程序未配置（缺少 appid/secret）：miniapp"));
+
+        assertThatThrownBy(() -> service.login(req("any-code"), "1.1.1.1", null))
             .isInstanceOf(BusinessException.class)
             .hasMessageContaining("未配置");
-        // 关键反证：绝不能走到"建号/发令牌"，也不能把 code 变成身份
-        verify(systemClient, never())
-            .getOrCreateUserByUsername(anyString(), any(), any(), anyString(), anyString());
+        // 关键反证：绝不能走到「建号/发令牌」，也不能把 code 变成身份
+        verify(systemClient, never()).getOrCreateUserByUsername(
+            anyString(), any(), any(), anyString(), anyString());
         verify(loginSupport, never()).completeLogin(any(), anyString(), any(), any());
     }
 
     @Test
     @DisplayName("code 为空：显式拒绝（不生成随机 Mock openid）")
     void blankCodeShouldThrow() {
-        properties.setAppid("wx-app");
-        properties.setSecret("wx-secret");
-        assertThatThrownBy(() -> service.login(req("  "), "127.0.0.1", null))
+        assertThatThrownBy(() -> service.login(req("  "), "1.1.1.1", null))
             .isInstanceOf(BusinessException.class)
             .hasMessageContaining("code");
     }
 
     @Test
-    @DisplayName("请求 appid 与服务端配置不一致：拒绝登录（appid 由服务端说了算）")
-    void mismatchedAppidShouldThrow() {
-        properties.setAppid("wx-server-app");
-        properties.setSecret("wx-secret");
+    @DisplayName("请求 appid 未在服务端登记：拒绝登录（appid 只用于选账号，凭据始终取服务端）")
+    void unknownAppidShouldThrow() {
+        when(serviceManager.resolveByAppId(any()))
+            .thenThrow(new BusinessException("小程序 appid 与平台配置不一致"));
         MiniappLoginReq req = req("code-1");
         req.setAppid("wx-attacker-app");
-        assertThatThrownBy(() -> service.login(req, "127.0.0.1", null))
+
+        assertThatThrownBy(() -> service.login(req, "1.1.1.1", null))
             .isInstanceOf(BusinessException.class)
             .hasMessageContaining("appid");
     }
 
     @Test
     @DisplayName("凭据齐备且微信返回 openid：正常建号并签发令牌")
-    void validCredentialsShouldLoginWithRealOpenid() {
-        properties.setAppid("wx-app");
-        properties.setSecret("wx-secret");
-        mockUserCreated();
-        MiniappLoginService stub = serviceWithWechatResponse("{\"openid\":\"openid-abc\"}");
+    void validCredentialsShouldLoginWithRealOpenid() throws WxErrorException {
+        givenWechatReturnsOpenid("openid-abc");
+        mockUserAndLogin();
 
-        LoginResp resp = stub.login(req("good-code"), "127.0.0.1", "UA");
+        LoginResp resp = service.login(req("good-code"), "1.1.1.1", "ua");
 
         assertThat(resp.getAccessToken()).isEqualTo("token-xyz");
         // 端侧契约：登录响应必须带 openid（由换取结果回填），且**不得**回填为 mock_ 前缀
@@ -146,50 +154,63 @@ class MiniappLoginServiceTest {
         assertThat(resp.getOpenid()).doesNotStartWith("mock_");
         // username 必须由真实 openid 派生，不得是 mock_
         verify(systemClient).getOrCreateUserByUsername(
-            eq("wx_openid-abc"), any(), any(), eq("MINIAPP"), anyString());
+            eq("wx_openid-abc"), any(), any(), anyString(), anyString());
     }
 
     @Test
-    @DisplayName("微信返回错误码（无 openid）：抛业务异常，不落 Mock 身份")
-    void wechatErrorResponseShouldThrow() {
-        properties.setAppid("wx-app");
-        properties.setSecret("wx-secret");
-        MiniappLoginService stub = serviceWithWechatResponse(
-            "{\"errcode\":40029,\"errmsg\":\"invalid code\"}");
+    @DisplayName("微信返回 code 失效：提示可重新授权（端侧可换新 code 重试）")
+    void wechatInvalidCodeShouldThrow() throws WxErrorException {
+        givenWechatFails(40029, "invalid code");
 
-        assertThatThrownBy(() -> stub.login(req("bad-code"), "127.0.0.1", null))
+        assertThatThrownBy(() -> service.login(req("bad-code"), "1.1.1.1", null))
+            .isInstanceOf(BusinessException.class)
+            .hasMessageContaining("微信登录凭证已失效");
+        verify(systemClient, never()).getOrCreateUserByUsername(
+            anyString(), any(), any(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("微信频控错误：提示稍后重试，不引导端侧立刻重试")
+    void wechatFrequencyLimitShouldNotEncourageRetry() throws WxErrorException {
+        givenWechatFails(45011, "api minute-quota reach limit");
+
+        assertThatThrownBy(() -> service.login(req("busy-code"), "1.1.1.1", null))
+            .isInstanceOf(BusinessException.class)
+            .hasMessageContaining("过于频繁");
+    }
+
+    @Test
+    @DisplayName("微信返回空 openid：显式失败，不建号")
+    void blankOpenidShouldThrow() throws WxErrorException {
+        givenWechatReturnsOpenid("  ");
+
+        assertThatThrownBy(() -> service.login(req("code-x"), "1.1.1.1", null))
             .isInstanceOf(BusinessException.class)
             .hasMessageContaining("获取微信用户身份失败");
-        verify(systemClient, never())
-            .getOrCreateUserByUsername(anyString(), any(), any(), anyString(), anyString());
+        verify(systemClient, never()).getOrCreateUserByUsername(
+            anyString(), any(), any(), anyString(), anyString());
     }
 
     @Test
-    @DisplayName("微信响应非法 JSON：抛业务异常，不静默回退")
-    void malformedWechatResponseShouldThrow() {
-        properties.setAppid("wx-app");
-        properties.setSecret("wx-secret");
-        MiniappLoginService stub = serviceWithWechatResponse("{ 这不是合法 JSON");
+    @DisplayName("登录链路网络异常：显式失败，不回退 Mock")
+    void networkFailureShouldThrow() throws WxErrorException {
+        when(wxMaService.jsCode2SessionInfo(anyString()))
+            .thenThrow(new IllegalStateException("connection reset"));
 
-        assertThatThrownBy(() -> stub.login(req("code-x"), "127.0.0.1", null))
+        assertThatThrownBy(() -> service.login(req("code-y"), "1.1.1.1", null))
             .isInstanceOf(BusinessException.class)
-            .hasMessageContaining("解析微信登录响应失败");
+            .hasMessageContaining("暂时不可用");
     }
 
     @Test
-    @DisplayName("显式开启 Mock 时仍可本地登录（前缀 mock_），且该行为必须由配置显式打开")
-    void mockModeOnlyWhenExplicitlyEnabled() {
-        // 未开 Mock 的对照：同一 code 直接失败
-        assertThatThrownBy(() -> service.login(req("dev-code"), "127.0.0.1", null))
-            .isInstanceOf(BusinessException.class);
+    @DisplayName("Mock 显式开启：返回 mock_ 前缀 openid（仅本地开发）")
+    void mockEnabledShouldReturnMockOpenid() {
+        when(serviceManager.isMockEnabled()).thenReturn(true);
+        mockUserAndLogin();
 
-        properties.setMockEnabled(true);
-        mockUserCreated();
+        service.login(req("any-code"), "1.1.1.1", null);
 
-        service.login(req("dev-code"), "127.0.0.1", null);
-
-        // Mock 身份带可识别前缀，便于线上排查误开
         verify(systemClient).getOrCreateUserByUsername(
-            org.mockito.ArgumentMatchers.startsWith("wx_mock_"), any(), any(), eq("MINIAPP"), anyString());
+            startsWith("wx_mock_"), any(), any(), anyString(), anyString());
     }
 }

@@ -1220,6 +1220,10 @@ env_key_backfill GATEWAY_SIGN_TOKEN 'rand_hex 32'
 # 缺失即留空，服务侧 fail-closed 拒绝小程序登录，由运维按需填入真实 appid/secret。
 env_key_backfill WECHAT_MINIAPP_APPID 'printf ""'
 env_key_backfill WECHAT_MINIAPP_SECRET 'printf ""'
+env_key_backfill WECHAT_FAMILYMENU_APPID 'printf ""'
+env_key_backfill WECHAT_FAMILYMENU_SECRET 'printf ""'
+env_key_backfill WECHAT_MINIAPP_DEFAULT_CLIENT_ID 'printf miniapp'
+env_key_backfill WECHAT_MINIAPP_STABLE_TOKEN 'printf true'
 # 旧 .env 升级：补一个随机超管初始口令（仓库内演示口令不再用于安装脚本部署）。
 # 已有键（含显式留空）不覆盖：留空表示保留种子口令，仍强制首登改密。
 if ! grep -q "^SUPER_ADMIN_INIT_PASSWORD=" "$ENV_FILE"; then
@@ -1418,6 +1422,10 @@ if [ -n "$NACOS_TOKEN" ]; then
           -e "/^[[:space:]]*#/! s/\${XXL_JOB_ACCESS_TOKEN\(:[^}]*\)\?}/${XXL_JOB_ACCESS_TOKEN:-}/g" \
           -e "/^[[:space:]]*#/! s|\${WECHAT_MINIAPP_APPID:}|${WECHAT_MINIAPP_APPID:-}|g" \
           -e "/^[[:space:]]*#/! s|\${WECHAT_MINIAPP_SECRET:}|${WECHAT_MINIAPP_SECRET:-}|g" \
+          -e "/^[[:space:]]*#/! s|\${WECHAT_FAMILYMENU_APPID:}|${WECHAT_FAMILYMENU_APPID:-}|g" \
+          -e "/^[[:space:]]*#/! s|\${WECHAT_FAMILYMENU_SECRET:}|${WECHAT_FAMILYMENU_SECRET:-}|g" \
+          -e "/^[[:space:]]*#/! s|\${WECHAT_MINIAPP_DEFAULT_CLIENT_ID:}|${WECHAT_MINIAPP_DEFAULT_CLIENT_ID:-miniapp}|g" \
+          -e "/^[[:space:]]*#/! s|\${WECHAT_MINIAPP_STABLE_TOKEN:}|${WECHAT_MINIAPP_STABLE_TOKEN:-true}|g" \
           "$cfg_file" > "$TMP_CFG"
     else
       # REDIS_PASSWORD 为空（NO_DOCKER 外部 Redis 不认证）→ 删除非注释的 password 行，等价不配置密码；
@@ -1428,6 +1436,10 @@ if [ -n "$NACOS_TOKEN" ]; then
           -e "/^[[:space:]]*#/! s/\${XXL_JOB_ACCESS_TOKEN\(:[^}]*\)\?}/${XXL_JOB_ACCESS_TOKEN:-}/g" \
           -e "/^[[:space:]]*#/! s|\${WECHAT_MINIAPP_APPID:}|${WECHAT_MINIAPP_APPID:-}|g" \
           -e "/^[[:space:]]*#/! s|\${WECHAT_MINIAPP_SECRET:}|${WECHAT_MINIAPP_SECRET:-}|g" \
+          -e "/^[[:space:]]*#/! s|\${WECHAT_FAMILYMENU_APPID:}|${WECHAT_FAMILYMENU_APPID:-}|g" \
+          -e "/^[[:space:]]*#/! s|\${WECHAT_FAMILYMENU_SECRET:}|${WECHAT_FAMILYMENU_SECRET:-}|g" \
+          -e "/^[[:space:]]*#/! s|\${WECHAT_MINIAPP_DEFAULT_CLIENT_ID:}|${WECHAT_MINIAPP_DEFAULT_CLIENT_ID:-miniapp}|g" \
+          -e "/^[[:space:]]*#/! s|\${WECHAT_MINIAPP_STABLE_TOKEN:}|${WECHAT_MINIAPP_STABLE_TOKEN:-true}|g" \
           -e "/^[[:space:]]*#/! /password: \${REDIS_PASSWORD}/d" \
           "$cfg_file" > "$TMP_CFG"
     fi

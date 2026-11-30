@@ -113,11 +113,10 @@ public class MiniappCommonController {
         @RequestParam("scene") String scene,
         @RequestParam(value = "page", required = false) String page,
         @RequestParam(value = "appId", required = false) String appId) {
-        wechatMiniappQrcodeService.checkAppId(appId);
         Map<String, String> res = new HashMap<>();
         res.put("scene", scene);
         res.put("page", page != null ? page : "");
-        res.put("qrcodeUrl", wechatMiniappQrcodeService.getQrcode(scene, page));
+        res.put("qrcodeUrl", wechatMiniappQrcodeService.getQrcode(scene, page, appId));
         return R.ok(res);
     }
 

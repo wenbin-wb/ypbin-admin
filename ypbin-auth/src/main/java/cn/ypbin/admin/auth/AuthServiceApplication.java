@@ -9,7 +9,7 @@
  */
 package cn.ypbin.admin.auth;
 
-import cn.ypbin.admin.common.config.WechatMiniappProperties;
+import cn.ypbin.admin.common.config.WechatMiniappMultiProperties;
 import cn.ypbin.admin.common.ingest.RemoteIngestClientConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -27,7 +27,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication(scanBasePackages = {"cn.ypbin.admin.auth", "cn.ypbin.admin.system.api"})
 @Import(RemoteIngestClientConfiguration.class)
 @EnableFeignClients(basePackages = "cn.ypbin.admin.system.api.feign")
-@EnableConfigurationProperties(WechatMiniappProperties.class)
+@EnableConfigurationProperties(WechatMiniappMultiProperties.class)
 @EnableScheduling
 public class AuthServiceApplication {
 

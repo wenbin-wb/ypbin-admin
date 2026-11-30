@@ -69,16 +69,30 @@ ypbin:
       trusted-source-token: ${GATEWAY_SIGN_TOKEN}
       require-trusted-source: true
 
-# ---------- 微信小程序登录 ----------
-# appid/secret 是小程序登录换取 openid 的唯一凭证，必须由服务端配置提供：
-# 请求方传入的 appid 仅与服务端配置做一致性校验，不参与换取。二者由 install.sh 从 deploy/.env
-# 替换注入（仓库不提交真实值）。未配置时登录 fail-closed 直接失败，**不会**退化为 Mock 身份。
+# ---------- 微信小程序（多账号，WxJava）----------
+# 按客户端 ID 登记多个小程序账号：登录按请求 appid 选择账号（Secret 始终取服务端配置）。
+# 未配置 appid/secret 的账号会被跳过注册，调用时显式失败（fail-closed，不退化为 Mock 身份）。
+# 密钥由 install.sh 从 deploy/.env 替换占位符，仓库不提交真实值。
 # mock-enabled 仅供本地开发；生产必须保持 false，否则任意 code 都能换出稳定账号。
   wechat:
     miniapp:
-      appid: ${WECHAT_MINIAPP_APPID:}
-      secret: ${WECHAT_MINIAPP_SECRET:}
+      default-client-id: ${WECHAT_MINIAPP_DEFAULT_CLIENT_ID:miniapp}
       mock-enabled: false
+      # 稳定版 access_token（/cgi-bin/stable_token）：多实例共享不会互相顶掉凭据，生产必须开启
+      stable-access-token: ${WECHAT_MINIAPP_STABLE_TOKEN:true}
+      accounts:
+        # 牌账清 CardTab
+        miniapp:
+          appid: ${WECHAT_MINIAPP_APPID:}
+          secret: ${WECHAT_MINIAPP_SECRET:}
+          check-path: true
+          env-version: release
+        # 家庭菜单 FamilyMenu
+        familymenu:
+          appid: ${WECHAT_FAMILYMENU_APPID:}
+          secret: ${WECHAT_FAMILYMENU_SECRET:}
+          check-path: true
+          env-version: release
 
 # ---------- 操作日志（ypbin-starter-log）----------
 # 登录日志的采集项：与 ypbin-system.yaml 口径一致，显式追加 BROWSER/OS，否则 sys_log 的

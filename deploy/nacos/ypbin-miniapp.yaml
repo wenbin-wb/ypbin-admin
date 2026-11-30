@@ -20,15 +20,26 @@ ypbin:
   miniapp:
     notice:
       client-id: miniapp
-  # ---------- 微信小程序（小程序码）----------
-  # 与 ypbin-auth 共用同一组凭据：install.sh 从 deploy/.env 替换下面两个占位符。
+  # ---------- 微信小程序（多账号，WxJava）----------
+  # 与 ypbin-auth 共用同一组账号配置（同一 account 键、同一组 .env 占位符）。
   # 未配置时小程序码生成 fail-closed 直接报错（不返回空图），与登录同口径。
   wechat:
     miniapp:
-      appid: ${WECHAT_MINIAPP_APPID:}
-      secret: ${WECHAT_MINIAPP_SECRET:}
-      qrcode:
-        # 生产必须为 true：页面未发布时微信返回 41030，可第一时间暴露"码指向了不存在的页面"。
-        # 开发/体验版联调（页面尚未发布）时才改为 false。
-        check-path: true
-        env-version: release
+      default-client-id: ${WECHAT_MINIAPP_DEFAULT_CLIENT_ID:miniapp}
+      # 稳定版 access_token：多实例共享不会互相顶掉凭据，生产必须开启
+      stable-access-token: ${WECHAT_MINIAPP_STABLE_TOKEN:true}
+      accounts:
+        # 牌账清 CardTab
+        miniapp:
+          appid: ${WECHAT_MINIAPP_APPID:}
+          secret: ${WECHAT_MINIAPP_SECRET:}
+          # 生产必须为 true：页面未发布时微信返回 41030，可第一时间暴露「码指向了不存在的页面」。
+          # 开发/体验版联调（页面尚未发布）时才改为 false。
+          check-path: true
+          env-version: release
+        # 家庭菜单 FamilyMenu
+        familymenu:
+          appid: ${WECHAT_FAMILYMENU_APPID:}
+          secret: ${WECHAT_FAMILYMENU_SECRET:}
+          check-path: true
+          env-version: release
