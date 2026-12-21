@@ -31,7 +31,7 @@
         <mica-ip2region.version>4.1.2</mica-ip2region.version>
         <flatten-maven-plugin.version>1.9.0</flatten-maven-plugin.version>
         <lombok.version>1.18.48</lombok.version>
-        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
+        <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
     </properties>
 
     <dependencyManagement>
