@@ -38,6 +38,8 @@ ypbin:
       trusted-proxies:
         - 172.20.0.20/32
   ai:
+    # starter 4.5.0 起为 AI 子模块统一伞开关，关闭后 chat/rag/vector-store/memory/tool 全部停用
+    enabled: true
     model-config:
       secret-key: ${AI_MODEL_SECRET_KEY:}
 

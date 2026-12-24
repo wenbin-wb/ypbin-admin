@@ -61,8 +61,8 @@ sa-token:
 
 # ---------- 微服务身份头（网关签发，下游服务解析）----------
 # starter 的 ypbin.security.identity（IdentityHeaderFilter，解析网关签发的身份头写入
-# IdentityContext）随后续 starter 版本将改为默认关闭（matchIfMissing=false），此处显式开启，
-# 保持 auth/system/ai 各 Servlet 服务既有行为不变；网关为 WebFlux，不装配该过滤器，本键对其无效。
+# IdentityContext）默认关闭（IdentityProperties.enabled=false）；此处显式开启，保持 auth/system/ai
+# 各 Servlet 服务行为不变；网关为 WebFlux，不装配该过滤器，本键对其无效。
 ypbin:
   security:
     identity:
@@ -89,3 +89,18 @@ ypbin:
       internal-token: ${INTERNAL_TOKEN}
       # ⚠️ trusted-source-token 与 require-trusted-source 按服务配置（见 ypbin-auth.yaml /
       # ypbin-system.yaml / ypbin-ai.yaml），不在此处兜底，避免给所有加载 common 的应用强制套上严格模式。
+  # ---------- 数据增强（starter 4.6.0，仅启用数据源/MyBatis 的服务生效）----------
+  # 防全表更新/删除、乐观锁默认开启（当前实体无 @Version，不触发乐观锁）；慢 SQL 审计显式暴露阈值，
+  # 超阈值记 WARN，可按需上报 ypbin.data.sql.slow 指标。
+  data:
+    slow-sql:
+      threshold-ms: 1000
+  # ---------- Web 链路与安全头（starter 4.6.0，默认开启）----------
+  # request-id 默认从 X-Request-Id 读取（非法/缺失时生成）写入 MDC requestId 并回写响应头；
+  # security-headers 默认输出 nosniff / X-Frame-Options: SAMEORIGIN / Referrer-Policy；
+  # 若服务被跨源 iframe 嵌入，按需在对应服务覆盖 ypbin.web.security-headers.headers（置空某头值即不注入）。
+  web:
+    request-id:
+      enabled: true
+    security-headers:
+      enabled: true

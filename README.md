@@ -6,7 +6,7 @@
 
 > 基于 ypbin-starter 组装的生产就绪后台：RBAC、多租户、数据权限、空间管理、安全防护、任务调度、消息推送、License 商业授权、AI 知识库与对话，开箱即用。
 
-**Java 21 · Spring Boot 4.1 · Spring Cloud Alibaba · Sa-Token · MyBatis-Plus · Vue 3 · Ant Design Vue**
+**Java 21 · Spring Boot 4.2 · Spring Cloud Alibaba · Sa-Token · MyBatis-Plus · Vue 3 · Ant Design Vue**
 
 [![CI](https://github.com/wenbin-wb/ypbin-admin/actions/workflows/ci.yml/badge.svg)](https://github.com/wenbin-wb/ypbin-admin/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/Tests-Passing-brightgreen.svg)](https://github.com/wenbin-wb/ypbin-admin/actions/workflows/ci.yml)
@@ -235,7 +235,8 @@ tools/                    部署辅助工具（如 Nacos 仅线上键 diff）
 | 微服务部署 | [docs/microservice-deployment.md](docs/microservice-deployment.md) |
 | 数据权限 | [docs/data-permission.md](docs/data-permission.md) |
 | 权限灰度开启 | [docs/permission-rollout.md](docs/permission-rollout.md) |
-| starter 4.4.0 升级回归 | [docs/starter-4.4.0-regression.md](docs/starter-4.4.0-regression.md) |
+| starter 4.6.0 升级回归 | [docs/starter-4.6.0-regression.md](docs/starter-4.6.0-regression.md) |
+| starter 4.4.0 升级回归（历史） | [docs/starter-4.4.0-regression.md](docs/starter-4.4.0-regression.md) |
 
 ## 🗺️ 路线图
 
