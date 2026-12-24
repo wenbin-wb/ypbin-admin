@@ -6,7 +6,7 @@
 
 > 基于 ypbin-starter 组装的生产就绪后台：RBAC、多租户、数据权限、空间管理、安全防护、任务调度、消息推送、License 商业授权、AI 知识库与对话，开箱即用。
 
-**Java 21 · Spring Boot 4.1 · Sa-Token · MyBatis-Plus · Vue 3 · Ant Design Vue**
+**Java 21 · Spring Boot 4.2 · Sa-Token · MyBatis-Plus · Vue 3 · Ant Design Vue**
 
 [![CI](https://github.com/wenbin-wb/ypbin-admin/actions/workflows/ci.yml/badge.svg)](https://github.com/wenbin-wb/ypbin-admin/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/Tests-Passing-brightgreen.svg)](https://github.com/wenbin-wb/ypbin-admin/actions/workflows/ci.yml)
