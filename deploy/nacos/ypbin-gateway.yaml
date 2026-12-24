@@ -13,11 +13,8 @@ sa-token:
   is-read-cookie: false
   is-print: false
 
-# Spring Cloud 2025.1.2 官方支持 Boot 4.1.x，兼容性检查器元数据滞后误报，显式禁用
 spring:
   cloud:
-    compatibility-verifier:
-      enabled: false
     gateway:
       server:
         webflux:
@@ -63,6 +60,10 @@ ypbin:
         window-seconds: 60
         ban-seconds: 600
   gateway:
+    # starter 4.6.0 的 AccessLogGlobalFilter：记录 method/path/status/耗时/request id，
+    # 正常 INFO、4xx WARN、5xx ERROR；默认开启，这里显式写出便于运维按需关闭或调级别。
+    access-log:
+      enabled: true
     auth:
       enabled: true
       # 身份头签名：网关在写入 X-User-Id 等身份头的同时签发该标记，

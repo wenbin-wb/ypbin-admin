@@ -5,7 +5,7 @@ description: ypbin-admin 后端开发与合规审计标准。开发任何 Contro
 
 # ypbin-admin-dev — ypbin-admin 后端标准
 
-面向 `ypbin-admin`（构建在自研 `ypbin-starter` 之上，JDK 21 / Spring Boot 4.1 / Sa-Token）。**两种部署形态，规范不同，先分清在哪个分支工作**：
+面向 `ypbin-admin`（构建在自研 `ypbin-starter` 之上，JDK 21 / Spring Boot 4.2 / Sa-Token）。**两种部署形态，规范不同，先分清在哪个分支工作**：
 
 - **单体版（`boot` 分支）**：模块 `ypbin-admin-system`（业务 + 公共，`cn.ypbin.admin.common` + `cn.ypbin.admin.modules.{ai,auth,job,system}`）、`ypbin-admin-server`（启动 + 装配）。当前用户走 `UserContext`/`LoginHelper`（sa-token 会话）。
 - **微服务版（`main` 分支，主推形态）**：模块 `ypbin-common`（公共）、`ypbin-gateway`（网关）、`ypbin-auth`（认证）、`ypbin-service/ypbin-{system,ai,job}`（业务服务）、`ypbin-service-api/ypbin-{system,ai}-api`（Feign 接口 + 共享实体/DTO）。当前用户走 `IdentityContext`（身份头模式）；auth/ai **禁止直连共享库**，一律经 `ISystemClient` Feign 调 system 服务。
