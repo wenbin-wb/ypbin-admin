@@ -83,6 +83,15 @@ ypbin:
 
   # ---------- Web 层 ----------
   web:
+    # 请求链路 ID（starter 4.6.0 RequestIdMdcFilter，默认开启）：
+    # 从 X-Request-Id 读取、写入 MDC requestId 并回写响应头；如需改头名/键名在此配置。
+    request-id:
+      enabled: true
+    # 安全响应头（starter 4.6.0 SecurityHeadersFilter，默认开启）：
+    # 默认注入 nosniff / X-Frame-Options: SAMEORIGIN / Referrer-Policy；
+    # 若被跨源 iframe 嵌入，按需覆盖 headers（置空某头值即不注入该头）。
+    security-headers:
+      enabled: true
     repeatable-read:
       enabled: true             # 可重复读请求体（签名/加解密模块需读取请求体，必须开启）
     cors:
@@ -92,6 +101,12 @@ ypbin:
     xss:
       enabled: true             # XSS 过滤
       excludes: ["/webhook/**"] # 过滤豁免路径（如接收第三方回调原文）
+
+  # ---------- 数据增强（starter 4.6.0）----------
+  # 防全表更新/删除、乐观锁默认开启（当前实体无 @Version，不触发乐观锁）；慢 SQL 审计显式暴露阈值。
+  data:
+    slow-sql:
+      threshold-ms: 1000
 
   # ---------- 安全（登录拦截） ----------
   security:
@@ -235,6 +250,10 @@ ypbin:
   # ---------- SSE 推送 ----------
   sse:
     enabled: true               # SSE 长连接推送（站内信实时通知等）
+    # 4.6.0 断线补推事件缓冲（默认开启，每 audience 最近 100 条，空闲 30 分钟淘汰）
+    event-store:
+      enabled: true
+      capacity-per-audience: 100
     # 前端与微服务线共用，按网关前缀访问 /system/ypbin/sse/*；单体没有网关，端点直接暴露同名路径。
     # 订阅端点由 starter 的 SecuritySseAutoConfiguration 按此路径自动放行；换票端点仍要求登录。
     path: /system/ypbin/sse/subscribe
@@ -298,14 +317,6 @@ ypbin:
     version: 1.0.0
     contact:
       name: wenbin
-
-  # ---------- 可观测性（预留） ----------
-  # TODO 待部署阶段接入：当前 admin 未引入 ypbin-starter-cloud-observability 模块，
-  # 以下 observability 配置无自动配置支撑（空配，不生效）。反哺 starter 提供单体可用的可观测性能力后再启用。
-  observability:
-    enabled: true
-    request-id-header: X-Request-Id
-    mdc-key: requestId
 
   # ---------- AI 能力（对话/记忆/RAG） ----------
   # 模型经「AI 配置」页管理（默认模型动态构建 OpenAI 兼容客户端），无需在 yml 配置模型 starter；
