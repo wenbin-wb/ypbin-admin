@@ -132,3 +132,4 @@ public class AiDocumentVectorizer {
         documentMapper.updateById(update);
     }
 }
+

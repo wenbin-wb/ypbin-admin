@@ -20,9 +20,11 @@ import cn.ypbin.starter.core.model.R;
 import cn.ypbin.starter.data.core.EntityStatus;
 import java.util.List;
 import cn.ypbin.starter.crud.model.PageResult;
+import cn.ypbin.starter.data.core.EntityStatus;
 import cn.ypbin.starter.log.annotation.Log;
 import cn.ypbin.starter.tools.idempotent.Idempotent;
 import jakarta.validation.Valid;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -50,8 +52,10 @@ public class SysNoticeController {
     /**
      * 公告可选的客户端列表。
      *
-     * <p>公告菜单对租户可见，但「客户端管理」仅平台用户可读；这里提供只读的客户端 ID 列表，
+     * <p>公告菜单对租户可见，但客户端管理仅平台用户可读；这里提供只读的客户端 ID 列表，
      * 供公告编辑者选择投放对象，避免租户账号因无权访问客户端管理而拿不到选项。</p>
+     *
+     * @return 启用客户端的 clientId 列表
      */
     @GetMapping("/options/clients")
     @SaCheckPermission("system:notice:list")

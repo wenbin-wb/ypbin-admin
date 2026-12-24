@@ -22,8 +22,9 @@ jobs:
           cache: maven
 
       - name: 校验 starter 依赖版本为最新 Release（防版本漂移）
-        # 未认证 REST API 额度 60 次/小时/IP，托管 runner 出口 IP 共享 ⇒ 随机 403 让门禁随机红。
-        # boot 线 2026-11-19 run #548 实测踩过（boot@bb72633 已修），本线同源补上。
+        # ⚠️ 必须带认证头：GitHub REST API 的**未认证**额度是 60 次/小时/IP，而托管 runner 的
+        # 出口 IP 是共享的 ⇒ 实测 `curl: (22) ... 403`（2026-11-19 run #548 本线实测，
+        # main 线 2026-10-13 也踩过同一坑并用同一修法解决）。随机红比没有门禁更坏。
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
