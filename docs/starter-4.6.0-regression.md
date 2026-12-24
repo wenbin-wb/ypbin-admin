@@ -73,4 +73,7 @@
 
 - 错误帧由 `data:` 变为 `data: `（冒号后一个空格）。前端 `ypbin-admin-ui` 的 `chat.ts` 已按 SSE 规范
   只剥离一个前导空格（兼容新旧格式并补单测）。
+- 站内信 SSE（`ypbin-admin-ui` / `ypbin-iot-ui` 的 `store/message.ts`）已改为 fetch 流式客户端：
+  记录服务端事件 `id:`，断线重连时把最后一个事件 ID 放进 `Last-Event-ID` 请求头，接入 starter 4.6.0
+  的 `SseEventStore` 补推；`ypbin-system.yaml` 显式配置 `sse.event-store.capacity-per-audience: 100`。
 - 部署后验收：AI 流式对话逐字输出无多余前导空格，`event:error` 文案正确。
