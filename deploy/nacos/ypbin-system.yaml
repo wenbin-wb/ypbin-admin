@@ -117,6 +117,13 @@ ypbin:
       - /internal/**
       - /actuator/**
 
+  # ---------- Web（starter 4.6.0）----------
+  # 接口签名（SignChecker）需重复读取请求体；与 boot 分支同口径，开启可重复读。
+  web:
+    repeatable-read:
+      enabled: true
+      max-body-bytes: 10485760
+
 # ---------- 接口签名（开放 API 示例）----------
   sign:
     enabled: true
