@@ -21,6 +21,7 @@ import cn.ypbin.admin.system.model.req.PasswordVerifyReq;
 import cn.ypbin.admin.system.model.req.SmsSendReq;
 import cn.ypbin.admin.system.model.req.SocialBindSaveReq;
 import cn.ypbin.admin.system.model.req.SpaceSyncReq;
+import cn.ypbin.admin.system.model.req.UserRegisterReq;
 import jakarta.validation.Valid;
 import cn.ypbin.admin.system.model.resp.NoticeResp;
 import cn.ypbin.admin.system.model.resp.RouteResp;
@@ -236,6 +237,22 @@ public interface ISystemClient {
     R<Void> ingestTrackEvents(@RequestBody List<TrackEvent> events);
 
     /**
+     * 用户自助注册（auth 匿名入口转交落库）。
+     *
+     * <p><b>开关与归属由 system 单点判定</b>：系统参数 {@code REGISTER_ENABLED} 未开启时直接拒绝，
+     * 归属租户取 {@code REGISTER_DEFAULT_TENANT_ID}、默认角色取 {@code REGISTER_DEFAULT_ROLE_CODE}。
+     * auth 端只做验证码与限流，不重复决定落库语义。</p>
+     *
+     * <p>失败语义：用户名/手机号重复、密码不符合策略、默认租户/角色未配置或不可用等业务校验失败
+     * 返回失败 {@code R}（message 即用户可读提示），调用方必须原样上抛、不得吞成成功。</p>
+     *
+     * @param req 注册请求（不含租户字段）
+     * @return 新用户只读视图（不含密码）
+     */
+    @PostMapping("/user-register")
+    R<SysUserDto> registerUser(@Valid @RequestBody UserRegisterReq req);
+
+    /**
      * 按用户名查询用户，不存在则创建（各端侧登录通用，不绑定具体端侧）。
      *
      * <p>端侧标识由调用方通过 {@code userType} 传入（如小程序传 {@code MINIAPP}），
@@ -326,23 +343,6 @@ public interface ISystemClient {
     R<List<SysSpaceDto>> listSpaces();
 
     /**
-     * 按业务对象反查其所在空间。
-     *
-     * @param targetType 关联对象类型（dept/user/device/asset…）
-     * @param targetId   关联对象 ID
-     * @return 关联列表（含空间完整路径）
-     */
-    /**
-     * **批量**反查：一次取多个业务对象各自的空间关联（列表页展示「所在空间」用）。
-     *
-     * <p><b>为什么必须批量</b>：列表一页几十条设备，逐条调单对象反查就是 N 次跨服务 HTTP。
-     * 本端点一次返回，调用方按 targetId 取值。</p>
-     *
-     * @param targetType 关联对象类型
-     * @param targetIds  关联对象 ID 列表
-     * @return 对象 ID → 空间关联列表（无关联的对象不出现在结果里）
-     */
-    /**
      * 整体设置某业务对象的空间集合（**单事务语义**：算差集后批量增删）。
      *
      * <p><b>为什么需要它而不是让调用方 bind+unbind</b>：设备换位置时若由调用方自己做
@@ -355,11 +355,28 @@ public interface ISystemClient {
     @PostMapping("/space-relations-sync")
     R<Integer> syncSpaceRelations(@RequestBody SpaceSyncReq req);
 
+    /**
+     * **批量**反查：一次取多个业务对象各自的空间关联（列表页展示「所在空间」用）。
+     *
+     * <p><b>为什么必须批量</b>：列表一页几十条设备，逐条调单对象反查就是 N 次跨服务 HTTP。
+     * 本端点一次返回，调用方按 targetId 取值。</p>
+     *
+     * @param targetType 关联对象类型
+     * @param targetIds  关联对象 ID 列表
+     * @return 对象 ID → 空间关联列表（无关联的对象不出现在结果里）
+     */
     @PostMapping("/space-relations-batch")
     R<Map<Long, List<SysSpaceRelationDto>>> listSpaceRelationsByTargets(
         @RequestParam("targetType") String targetType,
         @RequestBody List<Long> targetIds);
 
+    /**
+     * 按业务对象反查其所在空间。
+     *
+     * @param targetType 关联对象类型（dept/user/device/asset…）
+     * @param targetId   关联对象 ID
+     * @return 关联列表（含空间完整路径）
+     */
     @GetMapping("/space-relations-by-target")
     R<List<SysSpaceRelationDto>> listSpaceRelationsByTarget(
         @RequestParam("targetType") String targetType,

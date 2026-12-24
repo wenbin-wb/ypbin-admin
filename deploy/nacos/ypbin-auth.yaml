@@ -54,6 +54,11 @@ ypbin:
       # auth 自身收到的是 /miniapp/login；本服务 Sa-Token 拦截器默认开启，
       # 此处漏配会把「还没登录」的登录请求拦成 401（自我死锁）。两个白名单必须成对维护。
       - /miniapp/login
+      # 自助注册：默认关闭（REGISTER_ENABLED），但入口本身必须免登录——
+      # 网关白名单 /auth/register 只决定「放行到 auth」，auth 自己的全局拦截器同样会拦。
+      - /register
+      - /register/options
+      - /register/code/send
       - /sms/send
       - /sms/login
       - /social/authorize/**

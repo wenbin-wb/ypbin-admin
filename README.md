@@ -12,7 +12,7 @@
 [![Tests](https://img.shields.io/badge/Tests-Passing-brightgreen.svg)](https://github.com/wenbin-wb/ypbin-admin/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Vue](https://img.shields.io/badge/Vue-3.5-42b883.svg)](https://vuejs.org/)
 
 [在线体验](https://admin.ypbin.cn) · [文档](https://ypbin.cn/guide/admin/) · [接口契约](https://ypbin.cn/guide/admin/api) · [架构](https://ypbin.cn/guide/admin/architecture)
@@ -100,6 +100,7 @@
 | 多方式登录 | 账密 + 行为验证码、短信登录、第三方 OAuth 登录与绑定 / 解绑 |
 | 登录防护 | 密码错误锁定、登录客户端管理、会话踢出、平台超管强制首登改密 |
 | 访问黑名单 | 手动拉黑与触发式自动封禁，规则下发网关，支持按 IP 封禁 / 解封 |
+| 归属地识别 | 登录与操作日志记录 IP 归属地（ip2region 离线库，内网 / 外网统一口径） |
 | 商业授权 | License 签发、双人审批、国密 SM2 / SM4、授权码 / 授权文件交付（[使用说明书](LICENSE-USAGE.md)） |
 | 接口安全 | 接口签名防重放、字段加解密、数据脱敏、内部调用令牌校验 |
 
@@ -136,9 +137,9 @@
 
 | 层 | 技术 |
 |---|---|
-| 运行时 | Java 21 · Spring Boot 4.1.2 · Spring Cloud Alibaba（Nacos / Sentinel / OpenFeign） |
-| 基座 | [ypbin-starter](https://github.com/wenbin-wb/ypbin-starter) 4.4.0：统一响应、鉴权会话、多租户、数据权限、缓存、消息、任务、日志与埋点 |
-| 数据与安全 | Sa-Token 1.46 · MyBatis-Plus · MySQL · Redis · XXL-JOB · sms4j |
+| 运行时 | Java 21 · Spring Boot 4.2.1 · Spring Cloud Alibaba（Nacos / Sentinel / OpenFeign） |
+| 基座 | [ypbin-starter](https://github.com/wenbin-wb/ypbin-starter) 4.6.0：统一响应、鉴权会话、多租户、数据权限、缓存、消息、任务、日志与埋点 |
+| 数据与安全 | Sa-Token 1.46 · MyBatis-Plus · MySQL · Redis · XXL-JOB · sms4j · ip2region |
 | 前端 | Vue 3.5 · TypeScript · Ant Design Vue 4 · Vite · Pinia |
 | 文档 | SpringDoc OpenAPI · Swagger UI |
 
@@ -204,7 +205,7 @@ mvn -f ypbin-admin-server/pom.xml spring-boot:run
 ## 📁 项目结构
 
 ```
-ypbin-common              公共层：常量、starter 扩展点实现、跨服务日志/埋点上报
+ypbin-common              公共层：常量、starter 扩展点实现（IP 归属地等）、跨服务日志/埋点上报
 ypbin-gateway             网关：路由、鉴权、内部身份头签发、黑名单规则下发
 ypbin-auth                认证服务：登录、验证码、短信 / 第三方登录、会话
 ypbin-service/            可部署业务服务：system（权限 / 空间 / 消息 / 日志 / 平台治理）、ai（模型 / 知识库 / 对话）、miniapp（小程序业务）
@@ -242,7 +243,7 @@ tools/                    部署辅助工具（如 Nacos 仅线上键 diff）
 - [x] 多租户与数据权限
 - [x] 空间管理与多态关联
 - [x] 消息中心（SSE 推送）
-- [x] 访问黑名单与自动封禁
+- [x] 访问黑名单与 IP 归属地
 - [x] AI 对话与知识库（RAG / 分享 / 嵌入）
 - [x] License 商业授权
 - [ ] 消息推送链路深度完善（邮件 / 短信通知）
