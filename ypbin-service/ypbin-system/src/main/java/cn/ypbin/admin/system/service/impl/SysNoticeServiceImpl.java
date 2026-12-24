@@ -133,7 +133,6 @@ public class SysNoticeServiceImpl extends BaseServiceImpl<SysNoticeMapper, SysNo
         BeanUtils.copyProperties(req, update);
         normalizeClientIds(update);
         update.setId(id);
-        update.setTenantId(current.getTenantId());
         update.setPublishVersion(current.getPublishVersion());
         update.setPublishTime(current.getPublishTime());
         if (isDraft(req)) {

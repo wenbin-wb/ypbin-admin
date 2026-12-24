@@ -11,6 +11,9 @@ package cn.ypbin.admin.auth.controller;
 
 import cn.ypbin.admin.auth.dto.LoginReq;
 import cn.ypbin.admin.auth.dto.MiniappLoginReq;
+import cn.ypbin.admin.auth.dto.RegisterCodeSendReq;
+import cn.ypbin.admin.auth.dto.RegisterOptionsResp;
+import cn.ypbin.admin.auth.dto.RegisterReq;
 import cn.ypbin.admin.auth.service.AuthService;
 import cn.ypbin.admin.auth.service.MiniappLoginService;
 import cn.ypbin.admin.system.model.resp.LoginResp;
@@ -19,6 +22,7 @@ import cn.ypbin.admin.system.model.resp.UserInfoResp;
 import cn.ypbin.starter.core.blocklist.ClientIpResolver;
 import cn.ypbin.starter.core.model.R;
 import cn.ypbin.starter.log.annotation.Log;
+import cn.ypbin.starter.tools.limiter.RateLimit;
 import cn.ypbin.starter.web.util.WebRequestUtils;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -63,6 +67,40 @@ public class AuthController {
     @PostMapping("/miniapp/login")
     public R<LoginResp> miniappLogin(@RequestBody MiniappLoginReq req) {
         return R.ok(miniappLoginService.login(req, WebRequestUtils.clientIp(clientIpResolver),
+            WebRequestUtils.header(HttpHeaders.USER_AGENT)));
+    }
+
+    /**
+     * 用户自助注册（公开入口，开关见系统参数 {@code REGISTER_ENABLED}）。
+     *
+     * <p>与登录入口一致按 IP 限流：注册会落库并自动建立会话，是比登录更重的写操作，
+     * 不限流时脚本可批量灌入账号。</p>
+     */
+    /**
+     * 注册入口的公开配置（是否开启 / 验证渠道 / 是否需要行为验证码）。
+     */
+    @GetMapping("/register/options")
+    public R<RegisterOptionsResp> registerOptions() {
+        return R.ok(authService.registerOptions());
+    }
+
+    /**
+     * 发送注册验证码（手机/邮箱渠道由系统参数 REGISTER_VERIFY_MODE 决定）。
+     */
+    @Log(value = "发送注册验证码", module = "认证")
+    // 兜底上限 60/分钟；实际阈值由 REGISTER_CODE_SEND_MAX_PER_MINUTE 决定（业务层计数）
+    @RateLimit(count = 60, window = 60, message = "验证码发送过于频繁，请稍后再试")
+    @PostMapping("/register/code/send")
+    public R<Void> sendRegisterCode(@Valid @RequestBody RegisterCodeSendReq req) {
+        authService.sendRegisterCode(req, WebRequestUtils.clientIp(clientIpResolver));
+        return R.ok();
+    }
+
+    @Log(value = "用户注册", module = "认证")
+    @RateLimit(count = 5, window = 60, message = "注册过于频繁，请稍后再试")
+    @PostMapping("/register")
+    public R<LoginResp> register(@Valid @RequestBody RegisterReq req) {
+        return R.ok(authService.register(req, WebRequestUtils.clientIp(clientIpResolver),
             WebRequestUtils.header(HttpHeaders.USER_AGENT)));
     }
 

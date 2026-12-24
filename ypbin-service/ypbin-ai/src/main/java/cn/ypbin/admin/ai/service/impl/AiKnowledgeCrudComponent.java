@@ -9,6 +9,7 @@
  */
 package cn.ypbin.admin.ai.service.impl;
 
+import cn.ypbin.starter.core.util.LogSanitizer;
 import cn.ypbin.admin.ai.enums.AiDocumentStatusEnum;
 import cn.ypbin.admin.ai.entity.AiDocument;
 import cn.ypbin.admin.ai.entity.AiDocumentChunk;
@@ -76,7 +77,6 @@ public class AiKnowledgeCrudComponent {
     @Transactional(rollbackFor = Exception.class)
     public AiKnowledgeBaseResp createKnowledgeBase(AiKnowledgeBaseSaveReq req) {
         AiKnowledgeBase kb = new AiKnowledgeBase();
-        kb.setTenantId(currentTenantId());
         kb.setName(req.getName());
         kb.setDescription(req.getDescription());
         kb.setIcon(req.getIcon());
@@ -131,7 +131,6 @@ public class AiKnowledgeCrudComponent {
 
         AiDocument doc = new AiDocument();
         doc.setKnowledgeBaseId(knowledgeBaseId);
-        doc.setTenantId(currentTenantId());
         doc.setFilename(filename);
         doc.setFileSize(file.getSize());
         doc.setChunkCount(0);
@@ -164,7 +163,8 @@ public class AiKnowledgeCrudComponent {
                 .set(AiDocument::getUpdateTime, LocalDateTime.now()));
             if (pathUpdated != 1) {
                 // 原文已落盘但路径没写回：向量化仍可完成，但「重试/查看原文」会不可用，必须留痕
-                log.error("[ypbin-ai] 文档路径回写失败: docId={}, filePath={}", doc.getId(), filePath);
+                log.error("[ypbin-ai] 文档路径回写失败: docId={}, filePath={}",
+                    doc.getId(), LogSanitizer.sanitize(filePath));
             } else {
                 doc.setFilePath(filePath);
             }
@@ -337,7 +337,6 @@ public class AiKnowledgeCrudComponent {
             String sourceUrl, String sourceType, byte[] bytes) {
         AiDocument doc = new AiDocument();
         doc.setKnowledgeBaseId(knowledgeBaseId);
-        doc.setTenantId(currentTenantId());
         doc.setFilename(filename);
         doc.setFileSize((long) bytes.length);
         doc.setChunkCount(0);
@@ -359,7 +358,7 @@ public class AiKnowledgeCrudComponent {
                 .set(AiDocument::getUpdateTime, LocalDateTime.now()));
             if (pathUpdated != 1) {
                 log.error("[ypbin-ai] 导入文档路径回写失败: docId={}, filePath={}",
-                    doc.getId(), filePath);
+                    doc.getId(), LogSanitizer.sanitize(filePath));
             } else {
                 doc.setFilePath(filePath);
             }
