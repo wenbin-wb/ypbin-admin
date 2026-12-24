@@ -11,8 +11,7 @@ package cn.ypbin.admin.system.provider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import cn.ypbin.starter.async.autoconfigure.AsyncAnnotationAutoConfiguration;
-import cn.ypbin.starter.async.autoconfigure.AsyncAutoConfiguration;
+import cn.ypbin.starter.log.autoconfigure.LogExecutorHolder;
 import cn.ypbin.starter.log.autoconfigure.LogAutoConfiguration;
 import cn.ypbin.starter.log.dao.LogDao;
 import cn.ypbin.starter.log.event.LogEvent;
@@ -26,12 +25,12 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
- * 异步落库装配测试：证明 {@code ypbin-starter-async} 到位后 starter 的
- * {@code LogEventListener}（标了 {@code @Async}）<b>真的</b>跑在异步线程上。
+ * 异步落库装配测试：证明 starter 的 {@code LogEventListener} 真的提交到 log 模块自管的
+ * 有界执行器（{@code ypbin-log-*} 线程），而不是在调用线程同步落库。
  *
- * <p>不引入该依赖时 {@code @EnableAsync} 不生效、{@code @Async} 被静默忽略，{@code sys_log} 的
- * insert 就落在业务请求线程里——这正是任务 2 要修的静默失效。本测试不依赖"注解存在"这种间接证据，
- * 而是实地量线程名：落库回调必须跑在 starter 的 {@code ypbin-async-*} 线程上，且不是调用线程。</p>
+ * <p>starter 4.5.0 起 {@code LogEventListener} 不再依赖宿主的 {@code @EnableAsync}，而是提交到
+ * log 模块自管的 {@code LogExecutorHolder}（线程名 {@code ypbin-log-*}）。本测试不依赖"注解存在"这种间接证据，
+ * 而是实地量线程名：落库回调必须跑在 starter 的 {@code ypbin-log-*} 线程上，且不是调用线程。</p>
  *
  * @author wenbin
  * @since 2026-09-16
@@ -48,11 +47,11 @@ class LogAsyncWiringTest {
         };
 
         new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(AsyncAutoConfiguration.class,
-                AsyncAnnotationAutoConfiguration.class, LogAutoConfiguration.class))
+            .withConfiguration(AutoConfigurations.of(LogAutoConfiguration.class))
             .withBean(LogDao.class, () -> recordingDao)
             .run(context -> {
                 assertThat(context).hasNotFailed();
+                assertThat(context).hasSingleBean(LogExecutorHolder.class);
                 LogEventListener listener = context.getBean(LogEventListener.class);
 
                 String callerThread = Thread.currentThread().getName();
@@ -62,7 +61,7 @@ class LogAsyncWiringTest {
                 assertThat(done.await(10, TimeUnit.SECONDS)).isTrue();
                 assertThat(persistThread.get())
                     .isNotEqualTo(callerThread)
-                    .startsWith("ypbin-async-");
+                    .startsWith("ypbin-log-");
             });
     }
 }
