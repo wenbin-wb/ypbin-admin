@@ -114,3 +114,4 @@ public class AiPromptTemplateServiceImpl implements AiPromptTemplateService {
             .orElseThrow(() -> new BusinessException("无法获取当前租户上下文"));
     }
 }
+

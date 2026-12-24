@@ -91,26 +91,6 @@ public class SysNoticeServiceImpl extends BaseServiceImpl<SysNoticeMapper, SysNo
      * <p>生效时间未到的不排除：定时发布由发布任务在到点后置为已发布，故「已发布」本身即代表可读。
      * 置顶优先、发布时间倒序（publishTime 为空时回落 createTime，避免排序抖动）。</p>
      */
-    /**
-     * 客户端 ID 归一化：null/空白统一为空串。
-     *
-     * <p>空串非 null，才能让「编辑时清空客户端」在 {@code update-strategy: not_null} 下真正写入；
-     * 同时避免带空白的 ID 与查询条件不匹配。</p>
-     */
-    private void normalizeClientIds(SysNotice notice) {
-        String raw = notice.getClientIds();
-        if (!StringUtils.hasText(raw)) {
-            notice.setClientIds("");
-            return;
-        }
-        String normalized = Arrays.stream(raw.split(","))
-            .map(String::trim)
-            .filter(StringUtils::hasText)
-            .distinct()
-            .collect(Collectors.joining(","));
-        notice.setClientIds(normalized);
-    }
-
     private LambdaQueryWrapper<SysNotice> publishedWrapper(@Nullable String clientId) {
         LambdaQueryWrapper<SysNotice> wrapper = new LambdaQueryWrapper<SysNotice>()
             .eq(SysNotice::getPublishStatus, PUBLISHED)
@@ -131,6 +111,27 @@ public class SysNoticeServiceImpl extends BaseServiceImpl<SysNoticeMapper, SysNo
     public NoticeResp getNotice(Long id) {
         // 详情必须带正文：列表查询已排除 content，编辑/预览依赖这里补齐
         return toResp(requireNotice(id));
+    }
+
+    /**
+     * 客户端 ID 集合归一化：null/空白统一为空串，其余 trim、去空、去重后逗号连接。
+     *
+     * <p>空串非 null，才能让「编辑时清空客户端」在 {@code update-strategy: not_null} 下真正写入；
+     * 同时避免带空白或重复的 ID 与查询条件不匹配。</p>
+     *
+     * @param notice 公告
+     */
+    private void normalizeClientIds(SysNotice notice) {
+        String raw = notice.getClientIds();
+        if (!StringUtils.hasText(raw)) {
+            notice.setClientIds("");
+            return;
+        }
+        notice.setClientIds(Arrays.stream(raw.split(","))
+            .map(String::trim)
+            .filter(StringUtils::hasText)
+            .distinct()
+            .collect(Collectors.joining(",")));
     }
 
     @Override
@@ -340,3 +341,4 @@ public class SysNoticeServiceImpl extends BaseServiceImpl<SysNoticeMapper, SysNo
         return Integer.valueOf(DRAFT).equals(req.getPublishStatus());
     }
 }
+

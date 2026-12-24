@@ -344,3 +344,4 @@ public class AiKnowledgeCrudComponent {
         documentMapper.updateById(update);
     }
 }
+

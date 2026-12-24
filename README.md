@@ -12,7 +12,7 @@
 [![Tests](https://img.shields.io/badge/Tests-Passing-brightgreen.svg)](https://github.com/wenbin-wb/ypbin-admin/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Vue](https://img.shields.io/badge/Vue-3.5-42b883.svg)](https://vuejs.org/)
 
 [在线体验](https://admin.ypbin.cn) · [文档](https://ypbin.cn/guide/admin/) · [接口契约](https://ypbin.cn/guide/admin/api) · [架构](https://ypbin.cn/guide/admin/architecture)
@@ -123,7 +123,7 @@
 
 | 层 | 技术 |
 |---|---|
-| 运行时 | Java 21 · Spring Boot 4.1.2（单体部署，无 Nacos / Sentinel） |
+| 运行时 | Java 21 · Spring Boot 4.2.1（单体部署，无 Nacos / Sentinel） |
 | 基座 | [ypbin-starter](https://github.com/wenbin-wb/ypbin-starter) 4.4.0：统一响应、鉴权会话、多租户、数据权限、缓存、消息、任务、日志 |
 | 数据与安全 | Sa-Token · MyBatis-Plus · MySQL · Redis · XXL-JOB · sms4j · ip2region |
 | 前端 | Vue 3.5 · TypeScript · Ant Design Vue 4 · Vite · Pinia |
@@ -161,7 +161,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/wenbin-wb/ypbin-admin/boot-m
 mvn -f ypbin-admin-server/pom.xml spring-boot:run
 ```
 
-接口文档为 `http://localhost:8080/swagger-ui/index.html`。首次部署需通过 Bootstrap 环境变量（`ADMIN_BOOTSTRAP_ENABLED` / `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD`）创建平台管理员，成功后关闭 Bootstrap。开发种子数据预置 `admin / admin123` 可直接登录，仅供本地调试；首次登录须先修改密码。
+接口文档为 `http://localhost:8080/swagger-ui/index.html`。首次部署需通过 Bootstrap 环境变量（`ADMIN_BOOTSTRAP_ENABLED` / `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD`）创建平台管理员，成功后关闭 Bootstrap。开发种子数据预置平台管理员 `admin`（演示口令见根目录 `.env.example`，仅供本地调试）；首次登录须先修改密码。
 
 前端启动见 [ypbin-admin-ui](https://github.com/wenbin-wb/ypbin-admin-ui)。
 
