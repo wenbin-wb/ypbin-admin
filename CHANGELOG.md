@@ -6,6 +6,11 @@
 
 ## [未发布]
 
+### 变更（2026-12-25）· 1.2.0 开发版本
+
+- Maven revision 升至 `1.2.0-SNAPSHOT`（与 main/boot/boot-miniapp 对齐）；下一次发布按 `v1.2.0` 系列 tag 进行。
+- Release 工作流改为按 `pom.xml` 声明的 `ypbin-starter.version` 检出 starter Release tag，避免使用 master 的未发布快照。
+
 ### 变更（2026-12-22）· starter 4.6.0 平台对齐
 
 - `ypbin-starter.version` 4.4.0 → 4.6.0；`spring-boot.version` 4.1.2 → 4.2.1；
