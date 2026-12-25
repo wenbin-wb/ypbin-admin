@@ -6,6 +6,16 @@
 
 ## [未发布]
 
+### 变更（2026-12-25）· 1.2.0 开发版本与平台收口
+
+- Maven revision 升至 `1.2.0-SNAPSHOT`（main/boot/boot-miniapp/feature 对齐）；下一次发布按 `v1.2.0` 系列 tag 进行。
+- 平台对齐 starter 4.6.0：Spring Boot 4.2.1、Spring AI 2.1.1、Spring Cloud 2026.0.1；接入 SSE `Last-Event-ID`
+  断线补推所需事件缓冲、慢 SQL、请求链路/安全响应头、网关访问日志与 AI 伞开关等运营配置；
+  接口签名服务补齐请求体可重复读配置。
+- 清理失效的 `ypbin.observability.*` 与网关 compatibility-verifier 配置，更新 starter 4.6 回归文档并标记 4.4 历史文档；
+  同步依赖更新（sms4j 3.3.7、rome 2.1.2、mica-ip2region 4.1.3、flatten 1.10.1、surefire 3.7.0 等）。
+- Release 工作流改为按 `pom.xml` 声明的 `ypbin-starter.version` 检出 starter Release tag，避免使用 master 的未发布快照。
+
 ## [1.1.0] - 2026-11-10
 
 ### 新增（2026-11-05）· 访问黑名单（平台级）
